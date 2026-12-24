@@ -1432,8 +1432,8 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 .db i{transition:filter .12s,transform .12s;transform-origin:left}
 .db:hover,.db.on{background:var(--a)}
 .db:hover i.on,.db.on i.on{filter:brightness(1.15);transform:scaleY(1.12)}
-#cht{position:fixed;z-index:12;pointer-events:none;background:var(--text);color:var(--bg);border-radius:10px;padding:7px 11px;font-size:12px;line-height:1.35;box-shadow:0 8px 22px rgba(0,0,0,.35);white-space:nowrap;transition:left .08s,top .08s;text-shadow:none}
-#cht b{display:block;font-size:16px}
+#cht{position:fixed;z-index:12;pointer-events:none;background:var(--text);color:var(--bg);border-radius:8px;padding:4px 8px;font-size:10.5px;line-height:1.3;box-shadow:0 8px 22px rgba(0,0,0,.35);white-space:nowrap;transition:left .08s,top .08s;text-shadow:none}
+#cht b{display:block;font-size:12px}
 .shg{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
 .shg .tabs{justify-content:center;align-self:center}.shg .tabs button{padding:5px 11px;font-size:13px}
 .shg[hidden]{display:none}
@@ -1467,6 +1467,30 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 #vsMatch .vsst .vsdots{display:none}
 /* the tiles sit in the middle; the rival's colours hang to the side */
 @media(min-width:621px){#vsMatch .vsbd{padding-left:88px}#vsMatch .vsgo{padding-right:0}}
+/* hint explainer */
+#cfm .card.hnt{width:100%;max-width:360px}
+.hnt #cfP{display:grid;gap:8px;margin:12px 0 0;white-space:normal}
+.hstep{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--a);font-size:13px;line-height:1.4;color:var(--mut)}
+.hstep i{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--g);color:var(--og);font:700 13px/1 system-ui,sans-serif}
+.hstep b{display:block;color:var(--text);font-size:14px}
+.hxp{display:grid;gap:7px;margin-top:6px;padding-top:12px;border-top:1px solid var(--line);text-align:center;color:var(--mut)}
+.hxp>span{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.hxp>span>span{font-size:11.5px;border:1px solid var(--line);border-radius:10px;padding:6px 2px}
+.hxp>span b{display:block;font-size:18px;color:var(--text)}
+.hxp small{font-size:11.5px;line-height:1.4}
+/* new background marks */
+#ptabs button.new::after,.bgt.new::after{content:"";width:8px;height:8px;border-radius:50%;background:#ff4d5e}
+#ptabs button.new::after{display:inline-block;margin-left:6px;vertical-align:middle}
+.bgt{position:relative}.bgt.new::after{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border:2px solid var(--panel)}
+/* make it obvious the profile scrolls */
+#pf::-webkit-scrollbar{width:12px}
+#pf::-webkit-scrollbar-track{background:rgba(127,127,127,.12)}
+#pf::-webkit-scrollbar-thumb{background:var(--mut);border-radius:99px;border:3px solid transparent;background-clip:content-box}
+@supports not selector(::-webkit-scrollbar){#pf{scrollbar-color:var(--mut) rgba(127,127,127,.12)}}
+#pmore{position:fixed;left:50%;transform:translateX(-50%);z-index:5;padding:7px 14px;border-radius:99px;background:var(--g);color:var(--og);font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:pmo 1.4s ease-in-out infinite}
+#pmore[hidden]{display:none}
+@keyframes pmo{50%{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){#pmore{animation:none}}
 </style>
 </head>
 <body>
@@ -1928,8 +1952,8 @@ function evalAch(ctx){const got=[];let ch=true;while(ch){ch=false;for(const a of
 function ev2(ctx){const got=evalAch(ctx);if(!got.length)return;save();stats();pushScore();got.forEach((a,i)=>setTimeout(()=>{toast('Achievement unlocked: '+a.n+(a.x?' \u00b7 collect +'+a.x+' XP in your Profile':''),a.x?2600:1800);SFX.ach()},i*1400))}
 // ===== Achievement XP is collected on the Achievements page =====
 const achPending=()=>ACH.filter(a=>a.x>0&&P.ach[a.id]&&!P.axc[a.id]);
-function achDot(){const n=$('#nPr');if(!n)return;const d=n.querySelector('.pdot'),has=achPending().length>0;
-  if(has&&!d)n.insertAdjacentHTML('beforeend','<i class="pdot" title="Achievement XP is ready to collect"></i>');else if(!has&&d)d.remove()}
+function achDot(){const n=$('#nPr');if(!n)return;const d=n.querySelector('.pdot'),has=achPending().length>0||Object.keys(P.bgu||{}).length>0;
+  if(has&&!d)n.insertAdjacentHTML('beforeend','<i class="pdot" title="Something new is waiting in your profile"></i>');else if(!has&&d)d.remove()}
 function achCollect(id){
   const list=id=='all'?achPending():achPending().filter(a=>a.id==id);if(!list.length)return;
   const lv0=lvInfo(P.xp).L,total=list.reduce((t,a)=>t+a.x,0);
@@ -1942,7 +1966,9 @@ function achCollect(id){
   toast('+'+total+' XP collected'+(lv1>lv0?' \u00b7 Level up! You reached level '+lv1:'')+(th.length?' \u00b7 New theme unlocked':''),lv1>lv0||th.length?3400:1800);
   renderProfile();
   list.forEach(a=>{const r=document.querySelector('#pAch .ac[data-id="'+a.id+'"]');if(!r)return;r.classList.add('flash');const f=document.createElement('span');f.className='xpf';f.textContent='+'+a.x+' XP';r.appendChild(f);setTimeout(()=>f.remove(),1400)})}
-function goAch(){if(!$('#end').hidden)viewBoard();$('#spr').hidden=true;pTab='ach';goProfile();setTimeout(()=>{const t=$('#ptabs');if(t)t.scrollIntoView({block:'start'})},60)}
+function achJump(){const b=$('#pf'),t=$('#pAch .ac.pend');if(!b||!t||$('#pAch').hidden)return false;
+  b.scrollTo({top:b.scrollTop+t.getBoundingClientRect().top-b.getBoundingClientRect().top-70,behavior:P.fast?'auto':'smooth'});return true}
+function goAch(){if(!$('#end').hidden)viewBoard();$('#spr').hidden=true;pTab='ach';goProfile();setTimeout(()=>{if(achJump())return;const t=$('#ptabs');if(t)t.scrollIntoView({block:'start'})},80)}
 document.addEventListener('click',e=>{
   const b=e.target.closest('.acb');if(b){achCollect(b.dataset.c);return}
   if(e.target.closest('#acAll')){achCollect('all');return}
@@ -2988,7 +3014,10 @@ function pickHint(c){
   persist();showCur();hintUi();SFX.hint();toast('Hint used: this win earns 25% less XP')}
 async function hintIntro(){
   const m=S.mode||'n',q=stM(m,S.L),f=k=>winXp(S.L,3,S.G,q.streak+1,k,m).total;
-  const ok=await askConfirm('How hints work','Each hint you use takes 25% off the XP for that win.\n\nExample: a win in 3 guesses is worth '+f(0)+' XP here. With one hint it is worth '+f(1)+', and with two hints '+f(2)+'.\n\nHint 1: after you tap "Use a hint", tap any empty box in your row. That box shows its correct letter.\nHint 2: shows the meaning of the word.\n\nHinted wins also skip the guess-based achievements.','Use a hint');
+  const asked=askConfirm('How hints work','','Use a hint'),card=document.querySelector('#cfm .card');
+  card.classList.add('hnt');
+  $('#cfP').innerHTML=`<span class="hstep"><i>1</i><span><b>Reveal a letter</b>Tap \u201cUse a hint\u201d, then tap any empty box in your row.</span></span><span class="hstep"><i>2</i><span><b>Show the meaning</b>Your second hint tells you what the word means.</span></span><span class="hxp"><small>XP for winning in 3 guesses</small><span>${[0,1,2].map(k=>`<span><b>${f(k)}</b>${['No hint','1 hint','2 hints'][k]}</span>`).join('')}</span><small>Each hint takes 25% off. Hinted wins skip guess-based achievements.</small></span>`;
+  const ok=await asked;card.classList.remove('hnt');
   if(ok){P.hintSeen=1;save()}
   return ok}
 async function useHint(e){
@@ -4012,6 +4041,7 @@ function achHtml(s0){
     h+=`<div class="ac ${u?'on':''}${pend?' pend':''}${a.id=='master'?' gmk':''}" data-id="${a.id}"><span class="ai">${u?'&#10003;':''}</span><div><b>${sec?'Secret achievement':a.n}${a.r?'<i class="rare">RARE</i>':''}</b><span>${sec?'Keep playing to discover this one.':a.d}</span>${pr}</div>${pend?`<button type="button" class="acb" data-c="${a.id}">Collect +${a.x} XP</button>`:`<em${done?' class="got"':''}>${done?'Collected':(a.x?'+'+a.x+' XP':'Badge')}</em>`}</div>`})});
   return h}
 function renderProfile(){
+  if(!PV)bgNews();{const b=$('#ptabs [data-p=bg]');b.classList.toggle('new',!PV&&Object.keys(P.bgu||{}).length>0)}
   const s0=subj(),own=s0.own,j=!!P.name,acc=own&&j,busy2=!own&&(s0.loading||s0.fail);navLabel();
   $('#pBack').hidden=own;
   {const pt=$('#pT'),nm=own?(j?P.name:'Profile'):(s0.name||'Player'),gm=!busy2&&!!s0.ach&&!!s0.ach.master&&(!own||j);pt.textContent='';const sp=document.createElement('span');sp.textContent=nm;if(gm)sp.className='gmn';pt.append(sp);if(gm)pt.insertAdjacentHTML('beforeend',CROWN(20))}
@@ -4032,7 +4062,7 @@ function renderProfile(){
   if(s0.fail){$('#pStats').innerHTML='<p class="note err" style="margin-top:16px">Could not load this profile.</p>';$('#pAch').innerHTML='';return}
   $('#pStats').innerHTML=statsHtml(s0);$('#pAch').innerHTML=achHtml(s0);$('#pTh').innerHTML=own?thHtml():'';$('#pBg').innerHTML=own?bgHtml():'';bgApply();
 }
-$('#ptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pTab=b.dataset.p;renderProfile()});
+$('#ptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pTab=b.dataset.p;renderProfile();if(pTab=='ach')setTimeout(achJump,80)});
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;pLen=b.dataset.pl;renderProfile()});
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b)return;pMode=b.dataset.pm;renderProfile()});
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-tm],[data-tr]');if(!b)return;if(b.dataset.tm)pTm=b.dataset.tm;if(b.dataset.tr)pTr=b.dataset.tr;renderProfile()});
@@ -4179,18 +4209,18 @@ document.addEventListener('scroll',bgTop,true);addEventListener('resize',bgTop);
 function bgSpin(){
   const pool=BGS.filter(b=>b.r.k=='spin'&&!bgOk(b));if(!pool.length)return null;
   P.bgd=(P.bgd||0)+1;if(P.bgd<4&&Math.random()>=.25){save();return null}
-  const b=pool[Math.floor(Math.random()*pool.length)];P.bgd=0;P.bgs=P.bgs||{};P.bgs[b.id]=1;P.bgn=P.bgn||{};P.bgn[b.id]=1;save();return b}
+  const b=pool[Math.floor(Math.random()*pool.length)];P.bgd=0;P.bgs=P.bgs||{};P.bgs[b.id]=1;P.bgn=P.bgn||{};P.bgn[b.id]=1;P.bgu=P.bgu||{};P.bgu[b.id]=1;save();achDot();return b}
 function bgNews(){
   const first=!P.bgn;P.bgn=P.bgn||{};
   const n=BGS.filter(b=>bgOk(b)&&!P.bgn[b.id]);if(!n.length){if(first)save();return}
-  n.forEach(b=>P.bgn[b.id]=1);save();
+  n.forEach(b=>{P.bgn[b.id]=1;if(!first){P.bgu=P.bgu||{};P.bgu[b.id]=1}});save();achDot();
   setTimeout(()=>toast(n.length==1?'New background: '+n[0].n:n.length+' backgrounds unlocked. See Profile, Backgrounds'),900)}
 function bgHtml(){
-  const cur=BGS.some(b=>b.id==P.bg&&bgOk(b))?P.bg:'',tile=(id,n,sub,css,ok)=>`<button type="button" class="bgt${id==cur?' cur':''}${ok?'':' lk'}" data-bg-pick="${id}" aria-pressed="${id==cur}"><i style='background:${css.replace(/'/g,'&#39;')}'></i>${n}<small>${sub}</small></button>`;
+  const cur=BGS.some(b=>b.id==P.bg&&bgOk(b))?P.bg:'',tile=(id,n,sub,css,ok)=>`<button type="button" class="bgt${id==cur?' cur':''}${ok?'':' lk'}${P.bgu&&P.bgu[id]?' new':''}" data-bg-pick="${id}" aria-pressed="${id==cur}"><i style='background:${css.replace(/'/g,'&#39;')}'></i>${n}<small>${sub}</small></button>`;
   return `<h3 class="sh">Backgrounds (${BGS.filter(bgOk).length} of ${BGS.length})</h3><div class="bgg">${tile('','Theme default','Comes with your theme','var(--bg)',1)}${BGS.map(b=>tile(b.id,b.n,bgReq(b),b.css,bgOk(b))).join('')}</div>`}
 $('#pBg').addEventListener('click',e=>{const t=e.target.closest('[data-bg-pick]');if(!t)return;const id=t.dataset.bgPick,b=BGS.find(x=>x.id==id);
   if(b&&!bgOk(b)){toast(b.n+': '+bgHow(b));return}
-  P.bg=id;save();if(P.name)pushScore();renderProfile()});
+  P.bg=id;if(P.bgu)delete P.bgu[id];save();achDot();if(P.name)pushScore();renderProfile()});
 bgNews();
 
 // ---- chart tooltips ----
@@ -4212,6 +4242,17 @@ document.addEventListener('pointermove',chtMove);document.addEventListener('poin
 document.addEventListener('pointerout',e=>{if(e.pointerType=='mouse'&&e.target.closest&&e.target.closest('.db,svg.achs')&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.db,svg.achs')))chtHide()});
 document.addEventListener('scroll',chtHide,true);addEventListener('hashchange',chtHide);
 document.addEventListener('click',e=>{if(e.target.closest('nav,[data-tm],[data-tr],#ptabs'))chtHide()},true);
+
+// ---- "more below" nudge on the profile ----
+(()=>{
+  const box=$('#pf'),b=document.createElement('button');b.id='pmore';b.type='button';b.hidden=true;b.textContent='Scroll for more \u2193';document.body.appendChild(b);
+  const upd=()=>{const on=!$('#prs').hidden&&box.scrollTop<40&&box.scrollHeight-box.clientHeight>120;b.hidden=!on;
+    if(on)b.style.bottom=Math.max(12,innerHeight-box.getBoundingClientRect().bottom+10)+'px'};
+  b.onclick=()=>box.scrollBy({top:box.clientHeight*.7,behavior:'smooth'});
+  box.addEventListener('scroll',upd);addEventListener('resize',upd);
+  const ro=new ResizeObserver(upd);ro.observe(box);ro.observe(box.firstElementChild);
+  new MutationObserver(upd).observe($('#prs'),{attributes:true,attributeFilter:['hidden']});
+})();
 
 // ---- start ----
 function restoreNormal(){
