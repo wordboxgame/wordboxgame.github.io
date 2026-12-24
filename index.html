@@ -5210,5 +5210,57 @@ function rmCheck(){
 new MutationObserver(()=>{if($('#end').hidden)setTimeout(rmCheck,500);else setTimeout(bgNews,1300)}).observe($('#end'),{attributes:true,attributeFilter:['hidden']});
 ['#nP','#nL','#nCu','#nSp','#nAw','#nVs','#nPr','#lg'].forEach(x=>$(x).addEventListener('click',rmHide));
 </script>
+<!-- XMAS-START : seasonal extra. To remove it after Christmas, delete everything from this line to XMAS-END. -->
+<style id="xmas-css">
+.logo{position:relative}
+.xm-hat{position:absolute;width:19px;height:17px;left:-8px;top:50%;margin-top:-17px;transform:rotate(-24deg);pointer-events:none;overflow:visible}
+/* everything below is for the default theme only, and only while effects are on */
+html.xm .tile,html.xm #vskb .k,html.xm .k,html.xm .stat,html.xm .card,html.xm .ovg>*{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0H60V3Q55 8 50 4T39 3.5Q33 9 27 4T15 3.5Q9 7 0 3Z' fill='white' fill-opacity='.55'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;background-position:top!important;background-size:100% 8px!important}
+html.xm .card{background-size:100% 14px!important}
+#xm-snow{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+#xm-snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:xm-fall linear infinite}
+@keyframes xm-fall{to{transform:translate3d(30px,calc(100vh + 20px),0)}}
+@media(prefers-reduced-motion:reduce){#xm-snow{display:none}}
+</style>
+<script id="xmas-js">
+(function(){
+  var h=document.documentElement,logo=document.getElementById('lg');
+  if(logo)logo.insertAdjacentHTML('beforeend',   // every theme: a santa hat on the w
+    '<svg class="xm-hat" viewBox="0 0 24 21" aria-hidden="true"><path d="M3 16C4 7 9 2 15 3c4 .7 6 4 7 8l-3 1c-1-3-2-4-3.500-4C17 11 18 14 18 16Z" fill="#d93a46"/><rect x="1" y="14.500" width="19" height="5" rx="2.500" fill="#fff"/><circle cx="20.500" cy="12" r="3" fill="#fff"/></svg>');
+  // seat the hat on the letters themselves, not the button around them
+  function fit(){
+    var t=logo&&logo.firstChild;if(!t||t.nodeType!==3||!logo.offsetWidth)return;
+    var r=document.createRange();r.selectNodeContents(t);var a=r.getBoundingClientRect(),b=logo.getBoundingClientRect(),x=a.left-b.left,hat=logo.querySelector('.xm-hat');
+    hat.style.left=x-7+'px';hat.style.top=(a.top-b.top+a.height/2-16)+'px';hat.style.marginTop='0';
+  }
+  fit();addEventListener('resize',fit);
+  if(document.fonts){document.fonts.ready.then(fit);document.fonts.addEventListener('loadingdone',fit)}
+  if(window.ResizeObserver&&logo)new ResizeObserver(fit).observe(logo);
+  var sw,anchor=document.getElementById('swF');
+  if(anchor){
+    anchor.closest('.srow').insertAdjacentHTML('afterend','<div class="srow"><div><b>Christmas snow</b><span>Falling snow and snowy boxes on the Classic theme. Off in Instant mode.</span></div><button class="sw" id="swX" type="button" role="switch" aria-label="Christmas snow"></button></div>');
+    sw=document.getElementById('swX');
+    sw.onclick=function(){P.noXmas=P.noXmas?0:1;save();update()};
+  }
+  function update(){
+    var th=h.getAttribute('data-theme'),on=(!th||th==='classic')&&!h.classList.contains('fast')&&!P.noXmas,snow=document.getElementById('xm-snow');
+    h.classList.toggle('xm',on);
+    if(sw)sw.setAttribute('aria-checked',String(!P.noXmas));
+    if(!on){if(snow)snow.remove();return}
+    if(snow)return;
+    snow=document.createElement('div');snow.id='xm-snow';snow.setAttribute('aria-hidden','true');
+    var n=innerWidth<620?10:18,out='';
+    for(var i=0;i<n;i++){var s=2+Math.random()*3,d=9+Math.random()*9;
+      out+='<i style="left:'+((i+Math.random())*100/n).toFixed(1)+'%;width:'+s.toFixed(1)+'px;height:'+s.toFixed(1)+'px;opacity:'+(0.25+Math.random()*0.35).toFixed(2)+';animation-duration:'+d.toFixed(1)+'s;animation-delay:-'+(Math.random()*d).toFixed(1)+'s"></i>'}
+    snow.innerHTML=out;document.body.appendChild(snow);
+  }
+  new MutationObserver(function(){var th=h.getAttribute('data-theme'),should=(!th||th==='classic')&&!h.classList.contains('fast')&&!P.noXmas;
+    if(should!==h.classList.contains('xm'))update()}).observe(h,{attributes:true,attributeFilter:['data-theme','class']});
+  update();
+})();
+</script>
+<!-- XMAS-END -->
 </body>
 </html>
