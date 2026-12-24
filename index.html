@@ -1439,6 +1439,34 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 .shg[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.achs .ln,.achs .br{animation:none}#cht{transition:none}}
 #shr.gr .shc img{max-height:44dvh}
+/* 1v1 match: bigger board, smaller controls, countdown over the tiles */
+.vsgo{padding-right:88px}
+#vsMatch .vstop{margin-bottom:4px}
+#vsLeaveT{padding:4px 10px;font-size:12px;min-height:0}
+#vsMatch:has(#vsEnd[hidden]) #vsLeaveW{display:none}
+#vsMatch .vsbar{padding:5px 12px;border-radius:12px}
+#vsMatch .vsbar small{font-size:9.5px}
+#vsMatch .vsbar b{font-size:13px}
+#vsMatch .vsmid b{font-size:18px}
+#vsMatch .vsbd{--t:clamp(38px,min(calc((min(100vw - 24px,520px) - 118px)/5),calc((100dvh - 390px)/6)),72px);margin-top:8px}
+#vsMatch .vsst{margin-top:8px;padding:5px 12px;font-size:12px}
+#vsMatch #vskb{padding-top:8px;gap:5px;max-width:480px}
+#vsMatch #vskb .k{height:40px;min-height:0;font-size:14px}
+@media(max-width:620px){#vsMatch #vskb .k{height:44px}#vsMatch .vsbd{--t:clamp(36px,min(calc((100vw - 142px)/5),calc((100dvh - 440px)/6)),62px)}}
+/* 1v1 match: one tidy column as wide as the board, no full-width boxes */
+#vsMatch{--t:clamp(38px,min(calc((min(100vw - 24px,520px) - 118px)/5),calc((100dvh - 390px)/6)),72px);--bw:max(300px,calc(var(--t)*5 + 16px))}
+@media(max-width:620px){#vsMatch{--t:clamp(36px,min(calc((100vw - 142px)/5),calc((100dvh - 440px)/6)),62px)}}
+#vsMatch .vsbd{--t:inherit}
+#vsMatch .vstop,#vsMatch .vsbar,#vsMatch .vsser{width:var(--bw);max-width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box}
+#vsLeaveT{background:none;border:0;padding:2px 0;color:var(--mut)}
+#vsLeaveT::before{content:"\2190  "}
+#vsLeaveT:hover{color:var(--text)}
+#vsMatch .vsbar{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:2px 2px 7px}
+#vsMatch .vsmid b{padding:2px 12px;border-radius:99px;background:var(--a);font-size:16px}
+#vsMatch .vsst{width:max-content;max-width:100%;margin:10px auto 0;padding:4px 14px;border-radius:99px;justify-content:center;font-size:12px}
+#vsMatch .vsst .vsdots{display:none}
+/* the tiles sit in the middle; the rival's colours hang to the side */
+@media(min-width:621px){#vsMatch .vsbd{padding-left:88px}#vsMatch .vsgo{padding-right:0}}
 </style>
 </head>
 <body>
