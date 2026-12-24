@@ -1494,6 +1494,8 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 /* speed: same look, less work (phones skip the live blur behind pop-ups) */
 .bgt:not(.new):not(.cur){content-visibility:auto;contain-intrinsic-size:auto 100px}
 @media(pointer:coarse){#end,#how,#shr,#spn,#set,#dcm,#cfm,#cint,#csh,#cres,#hhm,#spr,#ksm{backdrop-filter:none}}
+/* the win box: no live blur behind it (it redraws every frame over confetti and animated themes) */
+#end{backdrop-filter:none}
 </style>
 </head>
 <body>
@@ -2560,10 +2562,17 @@ function confetti(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const c=$('#cf'),x=c.getContext('2d'),cols=document.documentElement.getAttribute('data-theme')=='royal'?['#f2c14e','#fff1b8','#e9b64a','#4d7bff','#d6365f','#fff3dc']:document.documentElement.hasAttribute('data-theme')?['#35b777','#e0ad1f','#eaeced','#7ee2ab']:['#8572fb','#e0ad1f','#eceef6','#b9b0ff'];
   c.width=innerWidth;c.height=innerHeight;
-  const ps=Array.from({length:120},()=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*15,vy:-Math.random()*14-4,s:5+Math.random()*6,c:cols[Math.random()*4|0],r:Math.random()*6,vr:(Math.random()-.5)*.4}));
-  let f=0;(function tick(){x.clearRect(0,0,c.width,c.height);
-    ps.forEach(p=>{p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);x.restore()});
-    if(++f<140)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height)})()}
+  // fewer pieces, grouped by colour, drawn only until they have left the screen
+  const N=matchMedia('(pointer:coarse)').matches?36:70,t0=performance.now();
+  const ps=Array.from({length:N},(_,i)=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*15,vy:-Math.random()*14-4,s:6+Math.random()*7,c:i%4,r:Math.random()*6,vr:(Math.random()-.5)*.4}));
+  const run=c.run=(c.run||0)+1;let last=t0;
+  (function tick(now){if(c.run!=run)return;
+    const k=Math.min(3,Math.max(0,((now||t0)-last)/16.7));last=now||t0;x.clearRect(0,0,c.width,c.height);
+    let alive=0;for(const p of ps){p.vy+=.35*k;p.vx*=1-.01*k;p.x+=p.vx*k;p.y+=p.vy*k;p.r+=p.vr*k;if(p.y<c.height+20)alive++}
+    for(let n=0;n<4;n++){x.fillStyle=cols[n];x.beginPath();
+      for(const p of ps){if(p.c!=n)continue;const a=Math.cos(p.r)*p.s/2,b=Math.sin(p.r)*p.s/2;x.moveTo(p.x-a,p.y-b);x.lineTo(p.x+b*.6,p.y-a*.6);x.lineTo(p.x+a,p.y+b);x.lineTo(p.x-b*.6,p.y+a*.6)}
+      x.fill()}
+    if(alive&&(now||t0)-t0<2400)requestAnimationFrame(tick);else x.clearRect(0,0,c.width,c.height)})()}
 
 const DEF={};try{Object.assign(DEF,JSON.parse(localStorage.getItem('wb_dc')||'{}'))}catch{}
 for(const k in DEF)if(!DEF[k]||DEF[k].none)delete DEF[k];
@@ -2655,7 +2664,7 @@ async function finish(won,g,A,sk){
   const w0=S.ans[0],dp=lookup(w0).catch(()=>null);$('#eD').hidden=true;
   trackRun(ctx);
   const got=evalAch(ctx),lv1=lvInfo(P.xp),th=won?themeCheck():[];
-  pushScore();save();stats();
+  save();stats();setTimeout(pushScore,1500);
   if(won){const e=$('#stc');e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
   await sleep(P.fast?60:(won?900:500));
   $('#eT').textContent=won?'Solved':(sk?'Skipped':'Out of guesses');$('#eShare').hidden=!!sk;
@@ -5164,7 +5173,7 @@ function rmCheck(){
   const g=sum('g'),r=rmState();if(g<RM_FIRST)return;
   if(!r.pop){LS.set('wb_rm',{pop:1,n:0,at:g});rmPop()}
   else if(r.n<RM_MAX&&g-r.at>=RM_GAP){LS.set('wb_rm',{pop:1,n:r.n+1,at:g});rmBox()}}
-new MutationObserver(()=>{if($('#end').hidden)setTimeout(rmCheck,500);else bgNews()}).observe($('#end'),{attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{if($('#end').hidden)setTimeout(rmCheck,500);else setTimeout(bgNews,1300)}).observe($('#end'),{attributes:true,attributeFilter:['hidden']});
 ['#nP','#nL','#nCu','#nSp','#nAw','#nVs','#nPr','#lg'].forEach(x=>$(x).addEventListener('click',rmHide));
 </script>
 </body>
