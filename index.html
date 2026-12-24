@@ -1496,6 +1496,10 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 @media(pointer:coarse){#end,#how,#shr,#spn,#set,#dcm,#cfm,#cint,#csh,#cres,#hhm,#spr,#ksm{backdrop-filter:none}}
 /* the win box: no live blur behind it (it redraws every frame over confetti and animated themes) */
 #end{backdrop-filter:none}
+/* pop-ups: no live blur, and the theme behind holds still while one is open */
+#end,#how,#shr,#spn,#set,#dcm,#cfm,#cint,#csh,#cres,#hhm,#spr,#ksm{backdrop-filter:none}
+#set .card{overscroll-behavior:contain;contain:paint}
+html:has(#set:not([hidden]),#how:not([hidden]),#shr:not([hidden])) body::before,html:has(#set:not([hidden]),#how:not([hidden]),#shr:not([hidden])) body::after{animation-play-state:paused!important}
 </style>
 </head>
 <body>
@@ -4089,17 +4093,27 @@ $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-pm]');if(!b)return;pMode=b.dataset.pm;renderProfile()});
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-tm],[data-tr]');if(!b)return;if(b.dataset.tm)pTm=b.dataset.tm;if(b.dataset.tr)pTr=b.dataset.tr;renderProfile()});
 $('#pBack').onclick=()=>{PV=null;location.hash='leaderboard';view('leaderboard')};
+const pvCache=new Map();
+function pvFetch(k){
+  const c=pvCache.get(k);if(c&&Date.now()-c.t<60000)return c;
+  const get=u=>fetch(`${DB}/${u}/${k}.json`).then(r=>r.ok?r.json():Promise.reject());
+  const e={t:Date.now(),main:Promise.all([get('profiles'),get('scores')]),log:get('gamelogs').catch(()=>null)};
+  e.main.catch(()=>pvCache.delete(k));pvCache.set(k,e);return e}
 async function openPlayer(k,name){
   if(P.name&&k==P.name.toLowerCase())return goProfile();
-  PV={key:k,name,loading:true};pTab='stats';pLen='all';pMode='all';location.hash='profile';view('profile');
+  const mine=PV={key:k,name,loading:true};pTab='stats';pLen='all';pMode='all';location.hash='profile';view('profile');
+  const req=pvFetch(k);let shown=null;
   try{
-    const [pr,sc,gv]=await Promise.all([fetch(`${DB}/profiles/${k}.json`).then(r=>r.ok?r.json():null),fetch(`${DB}/scores/${k}.json`).then(r=>r.ok?r.json():null),fetch(`${DB}/gamelogs/${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null)]);   // gv: their game history, if they have synced one
+    const [pr,sc]=await req.main;
     const c=sc||{};let d=pr;
     if(!d||(!d.sm&&!d.st)){const w=Math.max(c.wins||0,c.best||0);d={xp:c.xp||0,pg:pr&&pr.pg,ach:(pr&&pr.ach)||{},sm:{n:{5:{g:w,w:w,best:c.best||0,streak:0,dist:{}}}}}}
-    if(!PV||PV.key!=k)return;
-    PV={key:k,name:c.name||name,data:d,gl:glUnpack(gv)}
-  }catch{if(!PV||PV.key!=k)return;PV={key:k,name,fail:true}}
-  if(!$('#prs').hidden)renderProfile()}
+    if(PV!==mine)return;
+    PV=shown={key:k,name:c.name||name,data:d,gl:glUnpack(null)}
+  }catch{if(PV!==mine)return;PV={key:k,name,fail:true}}
+  if(!$('#prs').hidden)renderProfile();
+  if(!shown)return;
+  const gv=await req.log;   // their game history, if they have synced one
+  if(PV===shown&&gv){PV.gl=glUnpack(gv);if(!$('#prs').hidden)renderProfile()}}
 const lbv=(x,f,L,m)=>{
   m=m||'all';
   const old=x.b4===undefined&&x.b5===undefined&&x.b6===undefined,hasM=x.bn!==undefined||x.bh!==undefined||x.bb!==undefined;
@@ -4109,6 +4123,19 @@ const lbv=(x,f,L,m)=>{
   else if(hasM){const sf=L=='all'?'':L;b=x['b'+m+sf];w=x['w'+m+sf]}
   else{b=0;w=0}
   b=b||0;w=w||0;return f=='best'?b:Math.max(w,b)};
+let lbTok=0;const lbCache=LS.get('wb_lbc',{}),lbWait={};
+function lbGet(field){
+  return lbWait[field]||(lbWait[field]=(async()=>{
+    let r=await fetch(`${DB}/scores.json?orderBy=\"${field}\"&limitToLast=50`);
+    if(!r.ok)r=await fetch(`${DB}/scores.json?orderBy=\"best\"&limitToLast=200`);
+    if(!r.ok)throw 0;
+    const d=await r.json()||{};lbCache[field]=d;
+    const keep={};Object.keys(lbCache).slice(-6).forEach(k=>keep[k]=lbCache[k]);LS.set('wb_lbc',keep);
+    return d})().finally(()=>delete lbWait[field]))}
+/* open the connection early, and start the board as soon as its button is pointed at */
+if(DB){const l=document.createElement('link');l.rel='preconnect';l.href=new URL(DB).origin;l.crossOrigin='anonymous';document.head.appendChild(l);
+  const warm=()=>{if($('#lbs').hidden)lbGet(sortBy=='xp'?'xp':lbMode=='all'?(sortBy=='best'?(lbLen=='all'?'best':'b'+lbLen):(lbLen=='all'?'wins':'w'+lbLen)):(sortBy=='best'?'b':'w')+lbMode+(lbLen=='all'?'':lbLen)).catch(()=>{})};
+  ['pointerenter','pointerdown'].forEach(ev=>$('#nL').addEventListener(ev,warm))}
 async function loadLB(){
   const joined=!!P.name,L=sortBy=='xp'?'all':lbLen,M=sortBy=='xp'?'all':lbMode;
   $('#cta').hidden=joined;$('#vp').hidden=!joined;$('#llen').hidden=sortBy=='xp';$('#lmode').hidden=sortBy=='xp';
@@ -4118,22 +4145,29 @@ async function loadLB(){
     $('#msg').textContent='Online board is not connected yet. Set the DB url in index.html.';
     list.innerHTML=joined?`<li class="me"><span class="r">-</span><span>${esc(P.name)}</span><b class="hl">${maxBest()}</b><b>${sum('w')}</b></li>`:'';
     return}
-  list.innerHTML='<li><span></span><span class="note">Loading...</span></li>';
-  try{
-    const field=sortBy=='xp'?'xp':(M=='all'?(sortBy=='best'?(L=='all'?'best':'b'+L):(L=='all'?'wins':'w'+L)):(sortBy=='best'?'b':'w')+M+(L=='all'?'':L));
-    let r=await fetch(`${DB}/scores.json?orderBy="${field}"&limitToLast=50`);
-    if(!r.ok)r=await fetch(`${DB}/scores.json?orderBy="best"&limitToLast=200`);
-    if(!r.ok)throw 0;
-    const d=await r.json()||{};
+  const field=sortBy=='xp'?'xp':(M=='all'?(sortBy=='best'?(L=='all'?'best':'b'+L):(L=='all'?'wins':'w'+L)):(sortBy=='best'?'b':'w')+M+(L=='all'?'':L));
+  const by=sortBy,tok=++lbTok;
+  const draw=d=>{
     let rows=Object.entries(d).filter(([k,x])=>x&&typeof x.best=='number').map(([k,x])=>({k,x}));
-    const key=o=>sortBy=='xp'?(o.x.xp||0):lbv(o.x,sortBy,L,M),alt=o=>lbv(o.x,sortBy=='best'?'wins':'best',L,M);
-    if((L!='all'||M!='all')&&sortBy!='xp')rows=rows.filter(o=>lbv(o.x,'best',L,M)>0||lbv(o.x,'wins',L,M)>0);
+    const key=o=>by=='xp'?(o.x.xp||0):lbv(o.x,by,L,M),alt=o=>lbv(o.x,by=='best'?'wins':'best',L,M);
+    if((L!='all'||M!='all')&&by!='xp')rows=rows.filter(o=>lbv(o.x,'best',L,M)>0||lbv(o.x,'wins',L,M)>0);
     rows.sort((a,b)=>key(b)-key(a)||alt(b)-alt(a)||(a.x.t||0)-(b.x.t||0));rows=rows.slice(0,50);
     list.innerHTML=rows.length?'<li class="hd"><span></span><span>Player</span><span>Streak</span><span>Wins</span></li>'+rows.map((o,i)=>{const x=o.x;
-      return `<li data-k="${esc(o.k)}" data-n="${esc(x.name)}" class="${x.name==P.name?'me':''}${x.bd===1?' gm':''}"><span class="r">${i+1}</span><span>${nameH(x.name,x.bd===1)}<em class="lvb ${sortBy=='xp'?'on':''}">Lv ${lvInfo(x.xp||0).L}</em></span><b class="${sortBy=='best'?'hl':''}">${lbv(x,'best',L,M)}</b><b class="${sortBy=='wins'?'hl':''}">${lbv(x,'wins',L,M)}</b></li>`}).join(''):'<li><span></span><span class="note">No players yet. Be the first.</span></li>';
-  }catch{list.innerHTML='<li><span></span><span class="note err">Could not load the board. Try again later.</span></li>'}
+      return `<li data-k="${esc(o.k)}" data-n="${esc(x.name)}" class="${x.name==P.name?'me':''}${x.bd===1?' gm':''}"><span class="r">${i+1}</span><span>${nameH(x.name,x.bd===1)}<em class="lvb ${by=='xp'?'on':''}">Lv ${lvInfo(x.xp||0).L}</em></span><b class="${by=='best'?'hl':''}">${lbv(x,'best',L,M)}</b><b class="${by=='wins'?'hl':''}">${lbv(x,'wins',L,M)}</b></li>`}).join(''):'<li><span></span><span class="note">No players yet. Be the first.</span></li>';
+  };
+  const old=lbCache[field];
+  if(old)draw(old);else list.innerHTML='<li><span></span><span class="note">Loading...</span></li>';
+  try{
+    const d=await lbGet(field);
+    if(tok!=lbTok)return;
+    if(!old||JSON.stringify(old)!=JSON.stringify(d))draw(d);
+  }catch{if(tok==lbTok&&!old)list.innerHTML='<li><span></span><span class="note err">Could not load the board. Try again later.</span></li>'}
 }
 $('#list').addEventListener('click',e=>{const li=e.target.closest('li[data-k]');if(li)openPlayer(li.dataset.k,li.dataset.n)});
+{let hv=0;const warm=li=>{if(li&&DB&&li.dataset.k!=(P.name||'').toLowerCase())pvFetch(li.dataset.k)};
+  $('#list').addEventListener('pointerover',e=>{clearTimeout(hv);const li=e.target.closest('li[data-k]');if(li&&e.pointerType=='mouse')hv=setTimeout(warm,100,li)});
+  $('#list').addEventListener('pointerout',()=>clearTimeout(hv));
+  $('#list').addEventListener('click',e=>warm(e.target.closest('li[data-k]')),true)}
 $('#mtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.m==lbMode)return;lbMode=b.dataset.m;document.querySelectorAll('#mtabs button').forEach(x=>x.classList.toggle('on',x==b));loadLB()});
 $('#ltabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.l==lbLen)return;lbLen=b.dataset.l;document.querySelectorAll('#ltabs button').forEach(x=>x.classList.toggle('on',x==b));loadLB()});
 $('#jf').addEventListener('submit',async e=>{
