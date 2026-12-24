@@ -1491,6 +1491,9 @@ html.pbg #prs,html.pbg .ft{text-shadow:0 1px 3px rgba(0,0,0,.65)}
 #pmore[hidden]{display:none}
 @keyframes pmo{50%{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){#pmore{animation:none}}
+/* speed: same look, less work (phones skip the live blur behind pop-ups) */
+.bgt:not(.new):not(.cur){content-visibility:auto;contain-intrinsic-size:auto 100px}
+@media(pointer:coarse){#end,#how,#shr,#spn,#set,#dcm,#cfm,#cint,#csh,#cres,#hhm,#spr,#ksm{backdrop-filter:none}}
 </style>
 </head>
 <body>
@@ -2588,13 +2591,21 @@ async function fromWikt(w){
   if(!d)return null;
   const m=(new DOMParser().parseFromString(d.definition,'text/html').body.textContent||'').trim();
   return m?{p:'',a:'',pos:(en.partOfSpeech||'').toLowerCase(),m:shorten(m)}:null}
-async function lookup(w){
-  if(DEF[w])return DEF[w];
-  let out=null;
-  for(const f of [fromDict,fromMuse,fromWikt]){try{out=await f(w)}catch{out=null}if(out)break}
-  if(!out)return {none:1};
-  DEF[w]=out;try{const k=Object.keys(DEF).slice(-150),o={};k.forEach(x=>o[x]=DEF[x]);localStorage.setItem('wb_dc',JSON.stringify(o))}catch{}
-  return out}
+const defWait={};
+function defSave(w,d){DEF[w]=d;try{const k=Object.keys(DEF).slice(-150),o={};k.forEach(x=>o[x]=DEF[x]);localStorage.setItem('wb_dc',JSON.stringify(o))}catch{}}
+function lookup(w){
+  if(DEF[w])return Promise.resolve(DEF[w]);
+  return defWait[w]||(defWait[w]=(async()=>{
+    const limit=(p,ms)=>Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(r,ms,null))]);
+    const dict=limit(fromDict(w),6000),muse=limit(fromMuse(w),4000);
+    /* the main dictionary has pronunciation, so it gets a short head start */
+    let out=await limit(dict,900);
+    if(!out)out=await Promise.any([dict,muse].map(p=>p.then(v=>v||Promise.reject()))).catch(()=>null);
+    if(!out)out=await limit(fromWikt(w),4000);
+    delete defWait[w];
+    if(!out)return {none:1};
+    defSave(w,out);dict.then(v=>{if(v&&v!==out)defSave(w,v)});
+    return out})())}
 function say(w){try{const u=new SpeechSynthesisUtterance(w);u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}}
 function renderDef(w,d){
   const B=$('#eD');if(!d){B.hidden=true;return}
@@ -3000,10 +3011,12 @@ function hintUi(){
   const h=S.hn||0,on=!S.over;
   $('#hr').hidden=!on;
   const hb=$('#hBtn');hb.disabled=h>=2;
-  hb.textContent=h>=2?'No hints left':hintPick?'Cancel hint':'Hint \u00b7 '+(2-h)+' left';
-  const box=$('#hb'),vis=on&&(!!S.hd||hintPick),was=!box.hidden;
+  hb.textContent=h>=2?'No hints left':hintBusy?'Loading\u2026':hintPick?'Cancel hint':'Hint \u00b7 '+(2-h)+' left';if(hintBusy)hb.disabled=true;
+  if(on&&!cu&&h==1&&!DEF[S.ans[0]])lookup(S.ans[0]);   // have the meaning ready for hint 2
+  const box=$('#hb'),vis=on&&(!!S.hd||hintPick||hintBusy),was=!box.hidden;
   const big=!!hintPick&&(P.pickN||0)<=2;box.classList.toggle('plain',!!hintPick);box.classList.toggle('big',big);
   if(hintPick)box.textContent=big?'Now tap an empty box in your row to reveal its letter':'Tap an empty box to reveal its letter';
+  else if(hintBusy)box.textContent='Loading meaning\u2026';
   else if(S.hd)box.innerHTML='<b>Hint</b> <i>'+esc(S.hd.pos||'')+'</i> '+esc(S.hd.m);
   box.hidden=!vis;if(was!==vis||cwas!==cvis||clw!==cl.hidden||sbw!==sb.hidden)fit()}
 function pickHint(c){
@@ -3029,11 +3042,11 @@ async function useHint(e){
     if(!P.hintSeen){if(!await hintIntro())return;if(busy||S.over)return}
     P.pickN=(P.pickN||0)+1;save();
     hintPick=true;showCur();hintUi();return}
-  const w=S.ans[0];hintBusy=true;
+  const w=S.ans[0];hintBusy=true;if(!DEF[w])hintUi();
   lookup(w).then(d=>{
     if(!d||d.none||S.over||S.ans[0]!=w){if(!S.over)toast('No meaning found for this word. No hint used.');return}
     S.hd={pos:d.pos,m:maskWord(d.m,w)};S.hn=2;persist();hintUi();SFX.hint();toast('Second hint used: this win earns 50% less XP')
-  }).catch(()=>toast('Could not load a meaning. No hint used.')).finally(()=>{hintBusy=false})}
+  }).catch(()=>toast('Could not load a meaning. No hint used.')).finally(()=>{hintBusy=false;hintUi()})}
 async function skipGame(e){
   if(e&&e.currentTarget)e.currentTarget.blur();
   if(busy||S.over)return;
@@ -4060,7 +4073,7 @@ function renderProfile(){
   bgApply();
   if(s0.loading){$('#pStats').innerHTML='<p class="note" style="margin-top:16px">Loading...</p>';$('#pAch').innerHTML='';return}
   if(s0.fail){$('#pStats').innerHTML='<p class="note err" style="margin-top:16px">Could not load this profile.</p>';$('#pAch').innerHTML='';return}
-  $('#pStats').innerHTML=statsHtml(s0);$('#pAch').innerHTML=achHtml(s0);$('#pTh').innerHTML=own?thHtml():'';$('#pBg').innerHTML=own?bgHtml():'';bgApply();
+  $('#pStats').innerHTML=pTab=='stats'?statsHtml(s0):'';$('#pAch').innerHTML=pTab=='ach'?achHtml(s0):'';$('#pTh').innerHTML=own&&pTab=='th'?thHtml():'';$('#pBg').innerHTML=own&&pTab=='bg'?bgHtml():'';bgApply();
 }
 $('#ptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pTab=b.dataset.p;renderProfile();if(pTab=='ach')setTimeout(achJump,80)});
 $('#pStats').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;pLen=b.dataset.pl;renderProfile()});
@@ -4205,7 +4218,8 @@ function bgApply(){
   if(!d){d=document.createElement('div');d.id='cbg';d.innerHTML='<i></i><u></u>';document.body.prepend(d)}
   if(d.dataset.id!=b.id){d.dataset.id=b.id;d.className=b.live?'live':'';d.firstChild.style.background=b.css}
   bgTop()}
-document.addEventListener('scroll',bgTop,true);addEventListener('resize',bgTop);
+let bgRaf=0;const bgTopSoon=()=>{if(!bgRaf)bgRaf=requestAnimationFrame(()=>{bgRaf=0;bgTop()})};
+document.addEventListener('scroll',bgTopSoon,{capture:true,passive:true});addEventListener('resize',bgTopSoon);
 function bgSpin(){
   const pool=BGS.filter(b=>b.r.k=='spin'&&!bgOk(b));if(!pool.length)return null;
   P.bgd=(P.bgd||0)+1;if(P.bgd<4&&Math.random()>=.25){save();return null}
@@ -4249,7 +4263,7 @@ document.addEventListener('click',e=>{if(e.target.closest('nav,[data-tm],[data-t
   const upd=()=>{const on=!$('#prs').hidden&&box.scrollTop<40&&box.scrollHeight-box.clientHeight>120;b.hidden=!on;
     if(on)b.style.bottom=Math.max(12,innerHeight-box.getBoundingClientRect().bottom+10)+'px'};
   b.onclick=()=>box.scrollBy({top:box.clientHeight*.7,behavior:'smooth'});
-  box.addEventListener('scroll',upd);addEventListener('resize',upd);
+  let raf=0;const soon=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;upd()})};box.addEventListener('scroll',soon,{passive:true});addEventListener('resize',soon);
   const ro=new ResizeObserver(upd);ro.observe(box);ro.observe(box.firstElementChild);
   new MutationObserver(upd).observe($('#prs'),{attributes:true,attributeFilter:['hidden']});
 })();
