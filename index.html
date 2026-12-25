@@ -2302,7 +2302,7 @@ new MutationObserver(qwPlay).observe($('#play'),{attributes:true,attributeFilter
 // Anonymous: a random id kept in this browser. It is written once per day (visitors today) and refreshed every minute
 // while the tab is open and visible (online now). No names, no IP addresses. Open the site with #stats on the end to see the numbers.
 const VID=(()=>{let v=LS.get('wb_vid','');if(!/^[a-z0-9]{12,20}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>(b%36).toString(36)).join('');LS.set('wb_vid',v)}return v})();
-const utcDay=t=>new Date(t==null?Date.now():t).toISOString().slice(0,5);
+const utcDay=t=>new Date(t==null?Date.now():t).toISOString().slice(0,10);
 function trackVisit(){const d=utcDay();if(LS.get('wb_vd','')===d)return;fetch(`${DB}/visits/${d}/${VID}.json`,{method:'PUT',body:'1'}).then(r=>{if(r.ok)LS.set('wb_vd',d)}).catch(()=>{})}
 function trackBeat(){if(document.visibilityState!='visible')return;fetch(`${DB}/online/${VID}.json`,{method:'PUT',body:JSON.stringify({'.sv':'timestamp'})}).catch(()=>{})}
 try{trackVisit();trackBeat();setInterval(trackBeat,60000);document.addEventListener('visibilitychange',trackBeat)}catch{}
@@ -5281,7 +5281,7 @@ window.cbOpen=async ch=>{
   try{
     const [pb,lk,pl,rs]=await Promise.all(['published/','likes/','plays/','results/'].map(k=>get(k+ch.code)));
     if(x.dataset.c!=ch.code)return;
-    const rows=h2hRows(rs).filter(r=>r.s==ch.words.length&&r.name.toLowerCase()!=ch.by.toLowerCase()).sort((a,b)=>a.t-b.t||a.g-b.g).slice(0,10);
+    const rows=h2hRows(rs).filter(r=>r.s==ch.words.length&&r.name.toLowerCase()!=ch.by.toLowerCase()).sort((a,b)=>a.t-b.t||a.g-b.g).slice(0,5);
     const listed=!!pb.by,mine=!!lk[me()];
     if(listed){$('#cint h2').textContent=cbClean(pb.n,30);const t=cbClean(pb.h??ch.h,100),q=x.querySelector(':scope>.note');if(q)q.textContent=t;else if(t)x.insertAdjacentHTML('afterbegin',`<p class="note">${esc(t)}</p>`)}
     $('#cbS').innerHTML=`<div class="cbr"><span>${count(pl)} played</span>`+(listed?`<button type="button" class="hbtn cbl${mine?' on':''}">&#9829; ${mine?'Liked':'Like'} (${count(lk)})</button>`:'')+'</div>'
