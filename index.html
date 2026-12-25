@@ -5287,6 +5287,11 @@ window.cbOpen=async ch=>{
     $('#cbS').innerHTML=`<div class="cbr"><span>${count(pl)} played</span>`+(listed?`<button type="button" class="hbtn cbl${mine?' on':''}">&#9829; ${mine?'Liked':'Like'} (${count(lk)})</button>`:'')+'</div>'
      +'<div class="cib"><small>Fastest solvers</small>'+(rows.map((r,i)=>`<div class="cir"><span>${i+1}. ${esc(r.name)}</span><b>${fmtT(r.t)}</b></div>`).join('')||'<p class="note">Nobody has solved it yet.</p>')+'</div>'
      +(P.name?'':'<p class="note">Choose a name on the <button type="button" class="gopf">Profile tab</button> to appear here.</p>');
+    if(listed){const sh=document.createElement('button');sh.type='button';sh.className='hbtn';sh.textContent='Share';sh.style.marginLeft='auto';sh.style.marginRight='6px';
+      x.querySelector('.cbl').before(sh);
+      sh.onclick=async()=>{const url=chLink(ch.code);
+        if(navigator.share){try{await navigator.share({title:'wordbox challenge',url});return}catch(e){if(e.name=='AbortError')return}}
+        try{await navigator.clipboard.writeText(url);toast('Link copied')}catch{openCsh(ch.code)}}}
     if(listed&&own()[ch.code])manage(ch,pb);
     const b=x.querySelector('.cbl');if(b)b.onclick=async()=>{
       if(!P.name)return toast('Choose a name on the Profile tab to like challenges');
