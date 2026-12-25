@@ -5295,9 +5295,9 @@ window.cbOpen=async ch=>{
       catch{b.disabled=false;toast('Could not save your like')}};
   }catch{if(x.dataset.c==ch.code)$('#cbS').innerHTML='<p class="note err">Could not load the leaderboard.</p>'}};
 const start=startCustom;startCustom=ch=>{
-  let id=me();
-  if(!id){try{id=localStorage.getItem('wb_pid')}catch{}if(!id){id='anon'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('wb_pid',id)}catch{}}}
-  if(id!=ch.by.toLowerCase())fetch(`${DB}/plays/${ch.code}/${id}.json`,{method:'PUT',body:'1'}).catch(()=>{});
+  let id='';try{id=localStorage.getItem('wb_pid')}catch{}
+  if(!id){id=me();if(!id){id='anon'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('wb_pid',id)}catch{}}}
+  if(me()!=ch.by.toLowerCase())fetch(`${DB}/plays/${ch.code}/${id}.json`,{method:'PUT',body:'1'}).catch(()=>{});
   at=0;start(ch)};
 if(!$('#cus').hidden)renderCustom();
 })();
@@ -5334,5 +5334,24 @@ if(!$('#cus').hidden)renderCustom();
 #ciR{padding-right:14px;scrollbar-gutter:stable}
 .cbm{display:flex;gap:8px;flex-wrap:wrap}.cbm .cbi{margin:0}
 </style>
+<script>
+(()=>{
+const get=()=>{try{return JSON.parse(localStorage.getItem('wb_pend'))||{}}catch{return{}}},set=o=>{try{localStorage.setItem('wb_pend',JSON.stringify(o))}catch{}};
+let busy=null;
+const flush=()=>busy||(busy=(async()=>{
+  if(!DB||!P.name)return;
+  for(const[code,c]of Object.entries(get())){
+    const n=P.name;
+    try{const r=await fetch(`${DB}/results/${code}/${n.toLowerCase()}.json`,{method:'PUT',body:JSON.stringify(Object.assign({name:n},c))});
+      if(r.ok||r.status==401||r.status==403){const o=get();delete o[code];set(o)}}catch{}}
+})().finally(()=>busy=null));
+const send=submitResult;
+submitResult=async c=>{
+  if(!P.name){const o=get();if(!o[c.code]){const rs=c.res;o[c.code]={s:rs.filter(r=>r.won).length,g:Math.min(60,rs.reduce((a,r)=>a+r.n,0)),t:Math.min(3600000,rs.reduce((a,r)=>a+r.t,0)),r:rs.map(r=>[r.won?1:0,Math.min(r.n,99),Math.min(3599,Math.round(r.t/1000))].join('.')).join('|'),c:Date.now()};set(o)}return}
+  await flush();return send(c)};
+const push=pushScore;pushScore=()=>{push();flush()};
+flush();
+})();
+</script>
 </body>
 </html>
