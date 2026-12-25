@@ -2302,7 +2302,7 @@ new MutationObserver(qwPlay).observe($('#play'),{attributes:true,attributeFilter
 // Anonymous: a random id kept in this browser. It is written once per day (visitors today) and refreshed every minute
 // while the tab is open and visible (online now). No names, no IP addresses. Open the site with #stats on the end to see the numbers.
 const VID=(()=>{let v=LS.get('wb_vid','');if(!/^[a-z0-9]{12,20}$/.test(v)){v=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>(b%36).toString(36)).join('');LS.set('wb_vid',v)}return v})();
-const utcDay=t=>new Date(t==null?Date.now():t).toISOString().slice(0,10);
+const utcDay=t=>new Date(t==null?Date.now():t).toISOString().slice(0,5);
 function trackVisit(){const d=utcDay();if(LS.get('wb_vd','')===d)return;fetch(`${DB}/visits/${d}/${VID}.json`,{method:'PUT',body:'1'}).then(r=>{if(r.ok)LS.set('wb_vd',d)}).catch(()=>{})}
 function trackBeat(){if(document.visibilityState!='visible')return;fetch(`${DB}/online/${VID}.json`,{method:'PUT',body:JSON.stringify({'.sv':'timestamp'})}).catch(()=>{})}
 try{trackVisit();trackBeat();setInterval(trackBeat,60000);document.addEventListener('visibilitychange',trackBeat)}catch{}
@@ -5225,23 +5225,23 @@ new MutationObserver(()=>{if($('#end').hidden)setTimeout(rmCheck,500);else setTi
 (()=>{
 const box=$('#cp .lbw'),mk=document.createElement('div');
 [...box.children].forEach(e=>{if(e.tagName!='H1')mk.appendChild(e)});
-box.insertAdjacentHTML('beforeend','<div class="cbt"><button class="hbtn on" data-t="b" type="button">Browse</button><button class="hbtn" data-t="c" type="button">Create a match</button></div><div id="cbB"><input class="cbi" id="cbQ" placeholder="Search name or creator" aria-label="Search matches"><div class="cbt"><button class="hbtn on" data-s2="pop" type="button">Popular</button><button class="hbtn" data-s2="new" type="button">New</button></div><div id="cbL"></div></div>');
-box.appendChild(mk);mk.hidden=true;box.querySelector('h1').textContent='Custom matches';
-mk.insertAdjacentHTML('afterbegin','<input class="cbi" id="cbN" maxlength="30" placeholder="Match name" aria-label="Match name"><input class="cbi" id="cbH" maxlength="100" placeholder="Hint or description (optional)" aria-label="Hint or description"><label class="note" style="display:block;margin:10px 0"><input type="checkbox" id="cbP"> Publish to Browse, so anyone can play it</label>');
+box.insertAdjacentHTML('beforeend','<div class="cbt"><button class="hbtn on" data-t="b" type="button">Browse</button><button class="hbtn" data-t="c" type="button">Create a challenge</button></div><div id="cbB"><input class="cbi" id="cbQ" placeholder="Search name or creator" aria-label="Search challenges"><div class="cbt"><button class="hbtn on" data-s2="pop" type="button">Popular</button><button class="hbtn" data-s2="new" type="button">New</button></div><div id="cbL"></div></div>');
+box.appendChild(mk);mk.hidden=true;box.querySelector('h1').textContent='Custom challenges';
+mk.insertAdjacentHTML('afterbegin','<input class="cbi" id="cbN" maxlength="30" placeholder="Challenge name" aria-label="Challenge name"><input class="cbi" id="cbH" maxlength="100" placeholder="Hint or description (optional)" aria-label="Hint or description"><label class="note" style="display:block;margin:10px 0"><input type="checkbox" id="cbP"> Publish to Browse, so anyone can play it</label>');
 const get=async p=>{const r=await fetch(DB+'/'+p+'.json',{cache:'no-store'});if(!r.ok)throw 0;return await r.json()||{}};
 const count=o=>Object.keys(o||{}).length,me=()=>(P.name||'').toLowerCase();
 let pub={},likes={},plays={},sort='pop',at=0;
 async function load(){
-  at=Date.now();const L=$('#cbL');if(!L.innerHTML)L.innerHTML='<p class="note">Loading matches...</p>';
+  at=Date.now();const L=$('#cbL');if(!L.innerHTML)L.innerHTML='<p class="note">Loading challenges...</p>';
   try{[pub,likes,plays]=await Promise.all([get('published'),get('likes'),get('plays')]);draw()}
-  catch{at=0;L.innerHTML='<p class="note err">Could not load matches. Tap Browse to try again.</p>'}}
+  catch{at=0;L.innerHTML='<p class="note err">Could not load challenges. Tap Browse to try again.</p>'}}
 function draw(){
   const q=$('#cbQ').value.toLowerCase(),all=Object.entries(pub).map(([c,x])=>({c,n:cbClean(x.n,30),by:cbClean(x.by,16),w:+x.w||1,ts:+x.ts||0,l:count(likes[c]),p:count(plays[c])}));
   const top=all.filter(x=>x.l).sort((a,b)=>b.l-a.l||b.p-a.p).slice(0,3).map(x=>x.c);
   const list=all.filter(x=>(x.n+' '+x.by).toLowerCase().includes(q))
     .sort((a,b)=>sort=='new'?b.ts-a.ts:b.l-a.l||b.p-a.p||b.ts-a.ts).slice(0,50);
-  $('#cbL').innerHTML=list.map(x=>`<button type="button" class="cbc${top.includes(x.c)?' top':''}" data-c="${esc(x.c)}">${top.includes(x.c)?'<em>Top liked</em>':''}<b>${esc(x.n)}</b><small>by ${esc(x.by)}, ${x.w} word${x.w>1?'s':''}</small><small>&#9829; ${x.l} &nbsp; ${x.p} played</small></button>`).join('')
-    ||`<p class="note">${q?'No match found.':'No published matches yet. Create the first one.'}</p>`}
+  $('#cbL').innerHTML=list.map(x=>`<button type="button" class="cbc${top.includes(x.c)?' top':''}" data-c="${esc(x.c)}">${top.includes(x.c)?'<em>Top liked</em>':''}<b>${esc(x.n)}</b><small>by ${esc(x.by)}</small><span class="cbf"><i>${x.w} word${x.w>1?'s':''}</i><i>${x.p} played</i><i>&#9829; ${x.l}</i></span></button>`).join('')
+    ||`<p class="note">${q?'No challenge found.':'No published challenges yet. Create the first one.'}</p>`}
 box.addEventListener('click',e=>{
   const t=e.target.closest('[data-t]'),o=e.target.closest('[data-s2]'),c=e.target.closest('[data-c]');
   if(t){const b=t.dataset.t=='b';$('#cbB').hidden=!b;mk.hidden=b;box.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x==t));if(b)load()}
@@ -5252,7 +5252,7 @@ const old=renderCustom;renderCustom=()=>{old();if(!$('#cbB').hidden&&Date.now()-
 window.cbForm=()=>{
   const n=cbClean($('#cbN').value,30),h=cbClean($('#cbH').value,100),p=$('#cbP').checked,m=$('#cuMsg');
   const bad=(n+' '+h).toLowerCase().split(/[^a-z]+/).some(w=>BAD.has(w));
-  if(bad||(p&&!n)){m.className='note err';m.textContent=bad?'Please choose a different name or hint.':'Add a match name before publishing.';return null}
+  if(bad||(p&&!n)){m.className='note err';m.textContent=bad?'Please choose a different name or hint.':'Add a challenge name before publishing.';return null}
   return Object.assign({},n&&{n},h&&{h},p&&{pub:1})};
 window.cbPublish=async(code,ws,i)=>{
   $('#cbN').value=$('#cbH').value='';$('#cbP').checked=false;if(!i.pub)return;
@@ -5260,18 +5260,18 @@ window.cbPublish=async(code,ws,i)=>{
   catch{toast('Link created, but publishing failed. Check the database rules.')}};
 $('#ciBody').insertAdjacentHTML('afterbegin','<div id="cbX"></div>');
 window.cbOpen=async ch=>{
-  const x=$('#cbX');x.dataset.c=ch.code;
-  x.innerHTML=(ch.n?`<h3 class="sh">${esc(ch.n)}</h3>`:'')+(ch.h?`<p class="note">${esc(ch.h)}</p>`:'')+'<div id="cbS"><p class="note">Loading leaderboard...</p></div>';
+  const x=$('#cbX');x.dataset.c=ch.code;$('#cint h2').textContent=ch.n||'Custom challenge';$('#ciRB').classList.remove('open');
+  x.innerHTML=(ch.h?`<p class="note">${esc(ch.h)}</p>`:'')+'<div id="cbS"><p class="note">Loading leaderboard...</p></div>';
   try{
     const [pb,lk,pl,rs]=await Promise.all(['published/','likes/','plays/','results/'].map(k=>get(k+ch.code)));
     if(x.dataset.c!=ch.code)return;
     const rows=h2hRows(rs).filter(r=>r.s==ch.words.length&&r.name.toLowerCase()!=ch.by.toLowerCase()).sort((a,b)=>a.t-b.t||a.g-b.g).slice(0,10);
     const listed=!!pb.by,mine=!!lk[me()];
-    $('#cbS').innerHTML=`<p class="note">${count(pl)} played</p>`+(listed?`<button type="button" class="hbtn cbl${mine?' on':''}">&#9829; ${mine?'Liked':'Like'} (${count(lk)})</button>`:'')
+    $('#cbS').innerHTML=`<div class="cbr"><span>${count(pl)} played</span>`+(listed?`<button type="button" class="hbtn cbl${mine?' on':''}">&#9829; ${mine?'Liked':'Like'} (${count(lk)})</button>`:'')+'</div>'
      +'<div class="cib"><small>Fastest solvers</small>'+(rows.map((r,i)=>`<div class="cir"><span>${i+1}. ${esc(r.name)}</span><b>${fmtT(r.t)}</b></div>`).join('')||'<p class="note">Nobody has solved it yet.</p>')+'</div>'
      +(P.name?'':'<p class="note">Choose a name on the <button type="button" class="gopf">Profile tab</button> to appear here.</p>');
     const b=x.querySelector('.cbl');if(b)b.onclick=async()=>{
-      if(!P.name)return toast('Choose a name on the Profile tab to like matches');
+      if(!P.name)return toast('Choose a name on the Profile tab to like challenges');
       b.disabled=true;
       try{const r=await fetch(`${DB}/likes/${ch.code}/${me()}.json`,mine?{method:'DELETE'}:{method:'PUT',body:'true'});if(!r.ok)throw 0;at=0;await cbOpen(ch);load()}
       catch{b.disabled=false;toast('Could not save your like')}};
@@ -5286,5 +5286,28 @@ if(!$('#cus').hidden)renderCustom();
 </script>
 <style>.gopf{display:inline;padding:0;background:none;border:0;font:inherit;color:var(--acc,#8b7cf6);text-decoration:underline;cursor:pointer}</style>
 <script>document.addEventListener('click',e=>{if(!e.target.closest('.gopf'))return;$('#cint').hidden=true;location.hash='profile';view('profile');setTimeout(()=>{const i=$('#nm');i.scrollIntoView({block:'center'});i.focus()},300)});</script>
+<style>
+#cint .cic{width:min(400px,100%);padding:18px}#cint h2{text-align:left;margin:0 36px 2px 0;font-size:21px}
+#ciBody{display:flex;flex-direction:column;gap:10px}#ciBody>*{margin:0}
+#ciBody .cib{margin:0;padding:0;border:0;background:none}
+#ciBody>.cib:not(#ciRB){order:-2}#ciBody>.cib:not(#ciRB)>small{display:none}
+#ciBody .cby{font-size:14px;margin:0;color:var(--mut)}#ciBody .cby:before{content:"by";margin-right:4px}#ciBy{font-size:14px}
+#ciBody>.cib:has(#ciW){order:-1;display:flex;flex-wrap:wrap;gap:6px}
+#ciBody>.cib:has(#ciW) .cir{display:flex;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:99px;font-size:12px}
+#ciRB[hidden]{display:none}#ciRB>small{cursor:pointer;display:block;font-size:12.5px}#ciRB>small:after{content:" \25BE"}
+#ciR{display:none;font-size:12.5px}#ciRB.open #ciR{display:block;max-height:110px;overflow:auto}#ciR .cir{padding:3px 0}
+#cbX{display:contents}#cbX>.note{order:-1;margin:0}#cbS{display:flex;flex-direction:column;gap:8px}
+.cbr{display:flex;justify-content:space-between;align-items:center;color:var(--mut);font-size:13px}
+#cbS .cib{padding:8px 12px;border:1px solid var(--line);border-radius:10px;max-height:118px;overflow:auto;font-size:13px}#cbS .cir{padding:2px 0;border:0}#cbS .note{margin:0;font-size:12.5px}
+#ciBody .cin{order:2;font-size:11px;line-height:1.35}#cint #ciP{margin-top:10px;position:sticky;bottom:0}
+#cus .lbw>h1{margin-bottom:4px}
+#cus .lbw>.cbt{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px}
+#cus .lbw>.cbt .hbtn{border-color:transparent;padding-block:9px}#cus .lbw>.cbt .on{background:var(--acc,#8b7cf6);color:#fff}
+#cbB>.cbt{margin:8px 0}#cbL{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:stretch}
+#cbL>.note{grid-column:1/-1}.cbc{margin:0;background:rgba(127,127,160,.07);border-radius:16px;padding:14px}
+.cbc b{font-size:17px}.cbc:hover{border-color:var(--acc,#8b7cf6)}
+.cbf{display:flex;gap:6px;margin-top:12px;font-size:12px;color:var(--mut)}.cbf i{font-style:normal;padding:3px 8px;border:1px solid var(--line);border-radius:99px}.cbf i:last-child{margin-left:auto}
+</style>
+<script>$('#ciRB>small').addEventListener('click',()=>$('#ciRB').classList.toggle('open'));$('#ciRB>small').textContent='Round details';</script>
 </body>
 </html>
