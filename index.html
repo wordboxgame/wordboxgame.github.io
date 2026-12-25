@@ -3073,6 +3073,7 @@ $('#hBtn').onclick=useHint;$('#sBtn').onclick=skipGame;
 // ---- custom challenges ----
 const BAD=new Set('anal anus arse ass bitch boob butt clit cock coon crap cunt damn dick dike dyke fag fuck gook hell homo jerk jizz kike nazi negro nigga paki piss poop porn prick pube puss rape rapist sexy shit slut smut spic tits twat wank whore horny nude penis vagina semen sperm orgy incest bimbo hitler gays lesbo boner dildo fetish pervert molest'.split(' '));
 const TLS=[0,30,60,120,180,300],TLN=['None','30s','1m','2m','3m','5m'];
+const cbClean=(x,n)=>typeof x=='string'?x.replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,n):'';
 const enc=x=>btoa(x.split('').reverse().join('')),dec=x=>atob(x).split('').reverse().join('');
 const CODEA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode=()=>[...crypto.getRandomValues(new Uint8Array(5))].map(x=>CODEA[x%32]).join('');
@@ -3144,7 +3145,7 @@ $('#hhX').onclick=()=>{$('#hhm').hidden=true};
 $('#hhm').addEventListener('click',e=>{if(e.target.id=='hhm')$('#hhm').hidden=true});
 function renderCustom(){
   $('#cuMsg').textContent='';
-  $('#cuSub').textContent=P.name?'Make your own challenge and send the link to friends.':'Join with a name on the Profile tab to create challenges. Anyone can play one.';
+  $('#cuSub').innerHTML=P.name?'Make your own challenge and send the link to friends.':'Join with a name on the <button type="button" class="gopf">Profile tab</button> to create challenges. Anyone can play one.';
   $('#cuWords').innerHTML=CU.w.map((w,i)=>{
     const r=CU.r[i]||(CU.r[i]={m:'',t:null,c:''}),has=!!(r.m||r.t!=null||r.c),open=!!CU.o[i];
     return `<div class="wg"><div class="wr"><span class="wn">${i+1})</span><input data-i="${i}" maxlength="9" value="${esc(w)}" placeholder="Type a word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Word ${i+1}"><span class="wc${w.length&&w.length<3?' bad':''}">${w.length} / 9</span><button class="wo${has?' on':''}" data-opt="${i}" type="button" aria-label="Round options for word ${i+1}" aria-expanded="${open}">${SLID}</button><button class="wd" data-del="${i}" type="button" aria-label="Remove word"${CU.w.length<2?' disabled':''}>${TRASH}</button></div>`
@@ -3180,6 +3181,7 @@ $('#cshC').onclick=async()=>{try{await navigator.clipboard.writeText($('#cshL').
 $('#cshS').onclick=()=>{navigator.share({title:'wordbox challenge',text:'Try my wordbox challenge!',url:$('#cshL').value}).catch(()=>{})};
 $('#cshX').onclick=closeCsh;$('#csh').addEventListener('click',e=>{if(e.target.id=='csh')closeCsh()});
 $('#cuMk').onclick=async()=>{
+  const cbInfo=window.cbForm();if(!cbInfo)return;
   const m=$('#cuMsg'),bad=t=>{m.className='note err';m.textContent=t};m.className='note';m.textContent='';
   if(!P.name)return bad('Join with a unique name on the Profile tab first, so your challenge can show who made it.');
   if(!DB)return bad('The online board is not connected, so links cannot be created.');
@@ -3191,12 +3193,13 @@ $('#cuMk').onclick=async()=>{
   if(rds.some(r=>(r.c||'').toLowerCase().split(/[^a-z]+/).some(t=>BAD.has(t))))return bad('Please choose a different clue.');
   $('#cuMk').disabled=true;m.textContent='Creating...';
   const xs=rds.some(r=>r.m||r.t!=null||(r.c||'').trim())?JSON.stringify(rds.map(r=>[r.m||'',r.t==null?'':r.t,(r.c||'').trim()])):null,
-    body=JSON.stringify(Object.assign({by:P.name,w:enc(ws.join(',')),g:CU.g,t:CU.t,d:CU.d,m:CU.m,c:Date.now()},xs?{x:xs}:{}));
+    body=JSON.stringify(Object.assign({by:P.name,w:enc(ws.join(',')),g:CU.g,t:CU.t,d:CU.d,m:CU.m,c:Date.now()},xs?{x:xs}:{},cbInfo));
   let code=null;
   try{for(let i=0;i<5&&!code;i++){const c=genCode(),r=await fetch(`${DB}/challenges/${c}.json`,{method:'PUT',body});if(r.ok)code=c;else if(![401,403,412].includes(r.status))throw 0}}catch{}
   $('#cuMk').disabled=false;
   if(!code)return bad('Could not create the link. Check the database rules and try again.');
   m.textContent='';P.ch=[{c:code,n:ws.length},...(P.ch||[])].slice(0,20);P.cnt.made++;save();ev2(null);
+  cbPublish(code,ws,cbInfo);
   CU={w:[''],g:CU.g,t:CU.t,d:CU.d,m:CU.m,r:[{m:'',t:null,c:''}],o:[false]};renderCustom();openCsh(code)};
 async function loadChallenge(code){
   try{
@@ -3204,7 +3207,7 @@ async function loadChallenge(code){
     const d=await r.json();if(!d||!d.w)return null;
     const ws=dec(d.w).split(',').filter(x=>/^[a-z]{3,9}$/.test(x)).slice(0,6);if(!ws.length)return null;
     let rounds=[];try{const a=JSON.parse(d.x||'[]');if(Array.isArray(a))rounds=ws.map((_,i)=>{const e=Array.isArray(a[i])?a[i]:[];return{m:MODES.includes(e[0])?e[0]:'',t:e[1]!==''&&e[1]!=null&&TLS.includes(+e[1])?+e[1]:null,c:typeof e[2]=='string'?e[2].replace(/[<>\u0000-\u001f]/g,'').trim().slice(0,60):''}})}catch{}
-    return{code,by:String(d.by||'Someone').slice(0,16),words:ws,g:Math.min(10,Math.max(3,+d.g||6)),t:TLS.includes(+d.t)?+d.t:0,d:d.d?1:0,m:MODES.includes(d.m)?d.m:'n',rounds}
+    return{code,n:cbClean(d.n,30),h:cbClean(d.h,100),by:String(d.by||'Someone').slice(0,16),words:ws,g:Math.min(10,Math.max(3,+d.g||6)),t:TLS.includes(+d.t)?+d.t:0,d:d.d?1:0,m:MODES.includes(d.m)?d.m:'n',rounds}
   }catch{return null}}
 async function openChallenge(code){
   if(!DB){toast('This site is not connected to the online board.');return}
@@ -3220,6 +3223,7 @@ async function openChallenge(code){
   const rr=ch.rounds||[],ov=rr.some(r=>r.m||r.t!=null||r.c);
   if(rr.some(r=>r.m&&r.m!=ch.m))$('#ciM').textContent=MN[ch.m]+' + varies';
   if(rr.some(r=>r.t!=null&&r.t!=ch.t))$('#ciT').textContent=TLN[TLS.indexOf(ch.t)]+(ch.t?' per word':'')+' + varies';
+  window.cbOpen&&cbOpen(ch);
   $('#ciRB').hidden=!ov;
   if(ov)$('#ciR').innerHTML=ch.words.map((w,i)=>{const r=rr[i]||{},tg=[r.m?MN[r.m]:'',r.t!=null?(r.t?TLN[TLS.indexOf(r.t)]:'No limit'):'',r.c?'Clue':''].filter(Boolean).join(' \u00b7 ')||'Standard';return `<div class="cir"><span>Round ${i+1} \u00b7 ${w.length} letters</span><b>${tg}</b></div>`}).join('')}
 function closeInt(){$('#cint').hidden=true;try{history.replaceState(null,'',location.pathname+location.hash)}catch{}}
@@ -5210,5 +5214,77 @@ function rmCheck(){
 new MutationObserver(()=>{if($('#end').hidden)setTimeout(rmCheck,500);else setTimeout(bgNews,1300)}).observe($('#end'),{attributes:true,attributeFilter:['hidden']});
 ['#nP','#nL','#nCu','#nSp','#nAw','#nVs','#nPr','#lg'].forEach(x=>$(x).addEventListener('click',rmHide));
 </script>
+<style>
+.cbt{display:flex;gap:8px;margin:10px 0}.cbt .on,.cbl.on{border-color:var(--acc,#8b7cf6);color:var(--text)}
+.cbi{width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--text);font:inherit}
+.cbc{display:block;width:100%;text-align:left;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:12px;color:var(--text)}
+.cbc.top{border:2px solid #f2c14e;background:rgba(242,193,78,.09)}.cbc small{display:block;color:var(--mut);margin-top:4px}.cbc em{float:right;color:#f2c14e;font-style:normal;font-size:12px}
+.cic{max-height:92vh;overflow-y:auto}
+</style>
+<script>
+(()=>{
+const box=$('#cp .lbw'),mk=document.createElement('div');
+[...box.children].forEach(e=>{if(e.tagName!='H1')mk.appendChild(e)});
+box.insertAdjacentHTML('beforeend','<div class="cbt"><button class="hbtn on" data-t="b" type="button">Browse</button><button class="hbtn" data-t="c" type="button">Create a match</button></div><div id="cbB"><input class="cbi" id="cbQ" placeholder="Search name or creator" aria-label="Search matches"><div class="cbt"><button class="hbtn on" data-s2="pop" type="button">Popular</button><button class="hbtn" data-s2="new" type="button">New</button></div><div id="cbL"></div></div>');
+box.appendChild(mk);mk.hidden=true;box.querySelector('h1').textContent='Custom matches';
+mk.insertAdjacentHTML('afterbegin','<input class="cbi" id="cbN" maxlength="30" placeholder="Match name" aria-label="Match name"><input class="cbi" id="cbH" maxlength="100" placeholder="Hint or description (optional)" aria-label="Hint or description"><label class="note" style="display:block;margin:10px 0"><input type="checkbox" id="cbP"> Publish to Browse, so anyone can play it</label>');
+const get=async p=>{const r=await fetch(DB+'/'+p+'.json',{cache:'no-store'});if(!r.ok)throw 0;return await r.json()||{}};
+const count=o=>Object.keys(o||{}).length,me=()=>(P.name||'').toLowerCase();
+let pub={},likes={},plays={},sort='pop',at=0;
+async function load(){
+  at=Date.now();const L=$('#cbL');if(!L.innerHTML)L.innerHTML='<p class="note">Loading matches...</p>';
+  try{[pub,likes,plays]=await Promise.all([get('published'),get('likes'),get('plays')]);draw()}
+  catch{at=0;L.innerHTML='<p class="note err">Could not load matches. Tap Browse to try again.</p>'}}
+function draw(){
+  const q=$('#cbQ').value.toLowerCase(),all=Object.entries(pub).map(([c,x])=>({c,n:cbClean(x.n,30),by:cbClean(x.by,16),w:+x.w||1,ts:+x.ts||0,l:count(likes[c]),p:count(plays[c])}));
+  const top=all.filter(x=>x.l).sort((a,b)=>b.l-a.l||b.p-a.p).slice(0,3).map(x=>x.c);
+  const list=all.filter(x=>(x.n+' '+x.by).toLowerCase().includes(q))
+    .sort((a,b)=>sort=='new'?b.ts-a.ts:b.l-a.l||b.p-a.p||b.ts-a.ts).slice(0,50);
+  $('#cbL').innerHTML=list.map(x=>`<button type="button" class="cbc${top.includes(x.c)?' top':''}" data-c="${esc(x.c)}">${top.includes(x.c)?'<em>Top liked</em>':''}<b>${esc(x.n)}</b><small>by ${esc(x.by)}, ${x.w} word${x.w>1?'s':''}</small><small>&#9829; ${x.l} &nbsp; ${x.p} played</small></button>`).join('')
+    ||`<p class="note">${q?'No match found.':'No published matches yet. Create the first one.'}</p>`}
+box.addEventListener('click',e=>{
+  const t=e.target.closest('[data-t]'),o=e.target.closest('[data-s2]'),c=e.target.closest('[data-c]');
+  if(t){const b=t.dataset.t=='b';$('#cbB').hidden=!b;mk.hidden=b;box.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x==t));if(b)load()}
+  if(o){sort=o.dataset.s2;box.querySelectorAll('[data-s2]').forEach(x=>x.classList.toggle('on',x==o));draw()}
+  if(c)openChallenge(c.dataset.c)});
+$('#cbQ').oninput=draw;
+const old=renderCustom;renderCustom=()=>{old();if(!$('#cbB').hidden&&Date.now()-at>5000)load()};
+window.cbForm=()=>{
+  const n=cbClean($('#cbN').value,30),h=cbClean($('#cbH').value,100),p=$('#cbP').checked,m=$('#cuMsg');
+  const bad=(n+' '+h).toLowerCase().split(/[^a-z]+/).some(w=>BAD.has(w));
+  if(bad||(p&&!n)){m.className='note err';m.textContent=bad?'Please choose a different name or hint.':'Add a match name before publishing.';return null}
+  return Object.assign({},n&&{n},h&&{h},p&&{pub:1})};
+window.cbPublish=async(code,ws,i)=>{
+  $('#cbN').value=$('#cbH').value='';$('#cbP').checked=false;if(!i.pub)return;
+  try{const r=await fetch(`${DB}/published/${code}.json`,{method:'PUT',body:JSON.stringify({by:P.name,n:i.n,w:ws.length,ts:Date.now()})});if(!r.ok)throw 0;at=0;toast('Published to Browse')}
+  catch{toast('Link created, but publishing failed. Check the database rules.')}};
+$('#ciBody').insertAdjacentHTML('afterbegin','<div id="cbX"></div>');
+window.cbOpen=async ch=>{
+  const x=$('#cbX');x.dataset.c=ch.code;
+  x.innerHTML=(ch.n?`<h3 class="sh">${esc(ch.n)}</h3>`:'')+(ch.h?`<p class="note">${esc(ch.h)}</p>`:'')+'<div id="cbS"><p class="note">Loading leaderboard...</p></div>';
+  try{
+    const [pb,lk,pl,rs]=await Promise.all(['published/','likes/','plays/','results/'].map(k=>get(k+ch.code)));
+    if(x.dataset.c!=ch.code)return;
+    const rows=h2hRows(rs).filter(r=>r.s==ch.words.length&&r.name.toLowerCase()!=ch.by.toLowerCase()).sort((a,b)=>a.t-b.t||a.g-b.g).slice(0,10);
+    const listed=!!pb.by,mine=!!lk[me()];
+    $('#cbS').innerHTML=`<p class="note">${count(pl)} played</p>`+(listed?`<button type="button" class="hbtn cbl${mine?' on':''}">&#9829; ${mine?'Liked':'Like'} (${count(lk)})</button>`:'')
+     +'<div class="cib"><small>Fastest solvers</small>'+(rows.map((r,i)=>`<div class="cir"><span>${i+1}. ${esc(r.name)}</span><b>${fmtT(r.t)}</b></div>`).join('')||'<p class="note">Nobody has solved it yet.</p>')+'</div>'
+     +(P.name?'':'<p class="note">Choose a name on the <button type="button" class="gopf">Profile tab</button> to appear here.</p>');
+    const b=x.querySelector('.cbl');if(b)b.onclick=async()=>{
+      if(!P.name)return toast('Choose a name on the Profile tab to like matches');
+      b.disabled=true;
+      try{const r=await fetch(`${DB}/likes/${ch.code}/${me()}.json`,mine?{method:'DELETE'}:{method:'PUT',body:'true'});if(!r.ok)throw 0;at=0;await cbOpen(ch);load()}
+      catch{b.disabled=false;toast('Could not save your like')}};
+  }catch{if(x.dataset.c==ch.code)$('#cbS').innerHTML='<p class="note err">Could not load the leaderboard.</p>'}};
+const start=startCustom;startCustom=ch=>{
+  let id=me();
+  if(!id){try{id=localStorage.getItem('wb_pid')}catch{}if(!id){id='anon'+Math.random().toString(36).slice(2,12);try{localStorage.setItem('wb_pid',id)}catch{}}}
+  if(id!=ch.by.toLowerCase())fetch(`${DB}/plays/${ch.code}/${id}.json`,{method:'PUT',body:'1'}).catch(()=>{});
+  at=0;start(ch)};
+if(!$('#cus').hidden)renderCustom();
+})();
+</script>
+<style>.gopf{display:inline;padding:0;background:none;border:0;font:inherit;color:var(--acc,#8b7cf6);text-decoration:underline;cursor:pointer}</style>
+<script>document.addEventListener('click',e=>{if(!e.target.closest('.gopf'))return;$('#cint').hidden=true;location.hash='profile';view('profile');setTimeout(()=>{const i=$('#nm');i.scrollIntoView({block:'center'});i.focus()},300)});</script>
 </body>
 </html>
