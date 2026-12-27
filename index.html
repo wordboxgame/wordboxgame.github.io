@@ -4588,7 +4588,7 @@ async function vsSubmit(){
   else{try{await vsPush(M)}catch{}vsEvalEnd(M)}}
 async function vsPush(M){
   const me=M.me,body={hb:SV,g:M.g,r:vsRows(M).join(','),n:me.n,d:me.d};
-  if(me.d===1&&!me.ts)body.ts=SV;
+  if(me.d===1)body.ts=me.ts||SV;
   const j=await vsW('m/'+M.mid+'/p'+M.slot,body);
   if(j&&typeof j.ts==='number')me.ts=j.ts;
   M.dirty=false;return j}
@@ -4614,6 +4614,7 @@ function vsApplyRemote(M,m){
 function vsEval(M){
   const me=M.me,op=M.opp;
   if(M.kind!=='bot'&&op.d===3&&me.d!==1)return op.never?{r:'draw',why:'noshow'}:{r:'win',why:'left'};
+  if(me.d===1&&M.verifying)return null;
   if(me.d===1&&op.d===1){
     if(me.ts&&op.ts&&me.ts!==op.ts)return{r:me.ts<op.ts?'win':'lose',why:'solved'};
     return me.n!==op.n?{r:me.n<op.n?'win':'lose',why:'solved'}:{r:'draw',why:'both'}}
@@ -4783,7 +4784,7 @@ async function vsRoomLoop(R){
   while(VS.R===R&&!R.lost){
     try{
       const M=VS.M;
-      if(M&&!M.ended&&(M.dirty||n%3===0))await vsPush(M);
+      if(M&&!M.ended&&!M.verifying&&(M.dirty||n%3===0))await vsPush(M);
       else if(n%3===0)await vsW('m/'+R.mid+'/p'+R.slot,{hb:SV});
       const m=await vsR('m/'+R.mid);
       if(VS.R!==R)break;
