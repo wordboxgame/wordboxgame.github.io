@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://wordbox-43586-default-rtdb.europe-west1.firebasedatabase.app">
+<title>Wordbox Admin</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#121316;color:#e9e9f0;font:14px system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:16px}input,button{font:inherit;color:inherit;border:1px solid #33343c;border-radius:10px;background:#1b1c21;padding:10px 12px}
+button{cursor:pointer}.on,.pri{background:#7c6cf0;border-color:#7c6cf0;color:#fff}nav{display:flex;gap:8px;margin-bottom:16px;align-items:center}nav b{margin-right:auto;font-size:18px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.c{background:#1b1c21;border:1px solid #2a2b32;border-radius:14px;padding:14px;margin-bottom:10px}
+.c b{display:block;font-size:26px}.c span,.m{color:#9a9bab}.bars{display:flex;gap:4px;align-items:flex-end;height:140px}.bars div{flex:1;text-align:center;font-size:11px}.bars i{display:block;background:#7c6cf0;border-radius:4px 4px 0 0}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #2a2b32;white-space:nowrap}tr[data-k]{cursor:pointer}tr[data-k]:hover{background:#22232a}
+#login{max-width:340px;margin:12vh auto;display:grid;gap:10px}[hidden]{display:none!important}
+</style></head><body><main>
+<form id="login"><h2>Wordbox Admin</h2><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><button class="pri">Sign in</button><div id="err" class="m" role="alert"></div></form>
+<div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button id="re">Refresh</button><button id="out">Sign out</button></nav><div id="view"></div></div>
+</main><script>
+const KEY='AIzaSyBq5AEdynpDEkwm5eyY7D3XouXh9pih6NI',UID='nUkPotuUWpM4XPp0lA5sNiVffx23',DB='https://wordbox-43586-default-rtdb.europe-west1.firebasedatabase.app';
+const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=x=>+x||0;
+let auth=null,D=null,view='o',q='';
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw 0;return r.json()}
+async function token(){
+  if(Date.now()>auth.exp){const j=await post('https://securetoken.googleapis.com/v1/token?key='+KEY,{grant_type:'refresh_token',refresh_token:auth.ref});auth={t:j.id_token,ref:j.refresh_token,exp:Date.now()+33e5}}
+  return auth.t}
+async function get(p){const r=await fetch(`${DB}/${p}.json?auth=${await token()}`,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return await r.json()||{}}
+$('#login').onsubmit=async e=>{
+  e.preventDefault();const m=$('#err');m.textContent='Signing in...';
+  try{const j=await post('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+KEY,{email:$('#em').value,password:$('#pw').value,returnSecureToken:true});
+    if(j.localId!==UID)throw 0;auth={t:j.idToken,ref:j.refreshToken,exp:Date.now()+33e5}}
+  catch{m.textContent='Sign-in failed.';return}
+  $('#pw').value='';m.textContent='';$('#login').hidden=true;$('#app').hidden=false;load()};
+$('#out').onclick=()=>location.reload();$('#re').onclick=()=>load();
+async function load(){
+  $('#view').innerHTML='<p class="m">Loading...</p>';
+  try{const[names,scores,profiles,visits,online]=await Promise.all(['names','scores','profiles','visits','online'].map(get));D={names,scores,profiles,visits,online};draw()}
+  catch{$('#view').innerHTML='<p class="c">Could not load data. Check that the new database rules are published, then press Refresh.</p>'}}
+const lvl=xp=>{let L=1,r=num(xp);while(r>=50+30*L&&L<999){r-=50+30*L;L++}return L};
+function modes(p){const out=[];for(const[m,n]of[['n','Normal'],['h','Hard'],['b','Blind']])for(const L of[4,5,6]){const s=p?.sm?.[m]?.[L];if(s&&num(s.g))out.push({n,L,g:num(s.g),w:num(s.w),best:num(s.best),st:num(s.streak),dist:s.dist||{}})}return out}
+function players(){return[...new Set([...Object.keys(D.names),...Object.keys(D.scores),...Object.keys(D.profiles)])].map(k=>{const p=D.profiles[k]||{},s=D.scores[k]||{},m=modes(p);
+  return{k,name:p.name||s.name||k,xp:num(p.xp??s.xp),g:m.reduce((a,x)=>a+x.g,0),w:num(s.wins)||m.reduce((a,x)=>a+x.w,0),best:num(s.best),t:num(p.t||s.t),m}})}
+const card=(v,l)=>`<div class="c"><b>${esc(v)}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
+const table=(head,rows)=>`<div class="t c"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows}</table></div>`;
+function draw(){
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
+  const all=players();
+  if(view=='o'){
+    const days=[...Array(14)].map((_,i)=>new Date(Date.now()-(13-i)*864e5).toISOString().slice(0,10)),c=days.map(d=>Object.keys(D.visits[d]||{}).length),max=Math.max(1,...c),games=all.reduce((a,x)=>a+x.g,0);
+    const act=all.filter(x=>Date.now()-x.t<864e5).length;
+    $('#view').innerHTML='<div class="g">'+card(all.length,'Named players')+card(games,'Games played (named)')+card(c[13],'Visitors today (UTC)')+card(act,'Named players active, 24h')+card(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now')+'</div>'
+      +'<div class="c"><span>Daily visitors, last 14 days</span><div class="bars">'+days.map((d,i)=>`<div title="${d}">${c[i]}<i style="height:${c[i]/max*100}px"></i>${d.slice(8)}</div>`).join('')+'</div></div>';
+  }else{
+    $('#view').innerHTML='<input id="q" placeholder="Search players" style="width:100%;margin-bottom:10px"><div id="list"></div>';
+    const list=()=>{const r=all.filter(x=>x.k.includes(q.toLowerCase())).sort((a,b)=>b.xp-a.xp);
+      $('#list').innerHTML=table(['Player','Level','XP','Games','Wins','Best streak','Last seen'],r.slice(0,200).map(x=>`<tr data-k="${esc(x.k)}"><td>${esc(x.name)}</td><td>${lvl(x.xp)}</td><td>${x.xp}</td><td>${x.g}</td><td>${x.w}</td><td>${x.best}</td><td class="m">${esc(date(x.t))}</td></tr>`).join(''))+`<p class="m">${r.length} players${r.length>200?', showing the top 200':''}</p>`};
+    $('#q').value=q;$('#q').oninput=e=>{q=e.target.value;list()};list()}}
+function detail(k){
+  const x=players().find(p=>p.k==k),p=D.profiles[k]||{},ach=Object.keys(p.ach||{});
+  $('#view').innerHTML=`<button id="bk">Back</button> <button id="dl">Download JSON</button><h2>${esc(x.name)}</h2><div class="g">${card(lvl(x.xp),'Level')}${card(x.xp,'XP')}${card(x.g,'Games')}${card(x.w,'Wins')}${card(x.best,'Best streak')}</div><p class="m">Last seen: ${esc(date(x.t))}. Theme: ${esc(p.th||'classic')}</p>`
+   +table(['Mode','Letters','Games','Wins','Streak','Best','Guess spread'],x.m.map(s=>`<tr><td>${s.n}</td><td>${s.L}</td><td>${s.g}</td><td>${s.w}</td><td>${s.st}</td><td>${s.best}</td><td>${esc(Object.entries(s.dist).map(([a,b])=>a+': '+b).join(', '))}</td></tr>`).join(''))
+   +`<div class="c"><span>Achievements (${ach.length})</span><p>${esc(ach.join(', ')||'None')}</p></div>`;
+  $('#bk').onclick=draw;
+  $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({score:D.scores[k],profile:p},null,2)],{type:'application/json'}));a.download=k+'.json';a.click()}}
+document.addEventListener('click',e=>{const v=e.target.closest('[data-v]'),r=e.target.closest('[data-k]');if(v){view=v.dataset.v;draw()}else if(r)detail(r.dataset.k)});
+</script></body></html>
