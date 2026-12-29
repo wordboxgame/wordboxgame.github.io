@@ -10,9 +10,15 @@ button{cursor:pointer}.on,.pri{background:#7c6cf0;border-color:#7c6cf0;color:#ff
 .c b{display:block;font-size:26px}.c span,.m{color:#9a9bab}.bars{display:flex;gap:4px;align-items:flex-end;height:140px}.bars div{flex:1;text-align:center;font-size:11px}.bars i{display:block;background:#7c6cf0;border-radius:4px 4px 0 0}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid #2a2b32;white-space:nowrap}tr[data-k]{cursor:pointer}tr[data-k]:hover{background:#22232a}
 #login{max-width:340px;margin:12vh auto;display:grid;gap:10px}[hidden]{display:none!important}
+main{max-width:1200px}#app{display:grid;grid-template-columns:190px 1fr;gap:20px}#app>nav{display:flex;flex-direction:column;align-items:stretch;gap:4px;position:sticky;top:12px;align-self:start}
+#app>nav b{margin:0 0 12px}#app>nav button{text-align:left;border-color:transparent;background:none}#app>nav button.on{background:#7c6cf0}#view{min-width:0}
+h1{margin:0 0 14px;font-size:22px}.c{border-radius:16px}.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.h{display:grid;grid-template-columns:90px 1fr 56px;gap:8px;align-items:center;margin-top:8px;font-size:13px}.h em{display:block;height:9px;border-radius:9px;background:linear-gradient(90deg,#7c6cf0,#4cc9a0)}.h b{display:inline;font-size:13px;text-align:right}
+.tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.tools input{flex:1;min-width:160px}select{font:inherit;color:inherit;background:#1b1c21;border:1px solid #33343c;border-radius:10px;padding:10px}
+@media(max-width:700px){#app{display:block}#app>nav{position:static;flex-direction:row;overflow-x:auto;margin-bottom:12px}#app>nav b{display:none}}
 </style></head><body><main>
 <form id="login"><h2>Wordbox Admin</h2><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><button class="pri">Sign in</button><div id="err" class="m" role="alert"></div></form>
-<div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button data-v="l">Log</button><button id="re">Refresh</button><button id="out">Sign out</button></nav><div id="view"></div></div>
+<div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button data-v="a">Game stats</button><button data-v="c">Challenges</button><button data-v="m">1v1 matches</button><button data-v="s">Moderation</button><button data-v="l">Admin log</button><button data-v="b">Backup</button><button id="re">Refresh</button><button id="out">Sign out</button></nav><div id="view"></div></div>
 </main><script>
 const KEY='AIzaSyBq5AEdynpDEkwm5eyY7D3XouXh9pih6NI',UID='nUkPotuUWpM4XPp0lA5sNiVffx23',DB='https://wordbox-43586-default-rtdb.europe-west1.firebasedatabase.app';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=x=>+x||0;
@@ -31,7 +37,7 @@ $('#login').onsubmit=async e=>{
 $('#out').onclick=()=>location.reload();$('#re').onclick=()=>load();
 async function load(){
   $('#view').innerHTML='<p class="m">Loading...</p>';
-  try{const[names,scores,profiles,visits,online,mod,adminlog]=await Promise.all(['names','scores','profiles','visits','online','mod','adminlog'].map(get));D={names,scores,profiles,visits,online,mod,adminlog};draw()}
+  try{const[names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h]=await Promise.all(['names','scores','profiles','visits','online','mod','adminlog','published','likes','plays','h2h'].map(get));D={names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h};draw()}
   catch{$('#view').innerHTML='<p class="c">Could not load data. Check that the new database rules are published, then press Refresh.</p>'}}
 const lvl=xp=>{let L=1,r=num(xp);while(r>=50+30*L&&L<999){r-=50+30*L;L++}return L};
 function modes(p){const out=[];for(const[m,n]of[['n','Normal'],['h','Hard'],['b','Blind']])for(const L of[4,5,6]){const s=p?.sm?.[m]?.[L];if(s&&num(s.g))out.push({n,L,g:num(s.g),w:num(s.w),best:num(s.best),st:num(s.streak),dist:s.dist||{}})}return out}
@@ -39,21 +45,50 @@ function players(){return[...new Set([...Object.keys(D.names),...Object.keys(D.s
   return{k,name:p.name||s.name||k,xp:num(p.xp??s.xp),g:m.reduce((a,x)=>a+x.g,0),w:num(s.wins)||m.reduce((a,x)=>a+x.w,0),best:num(s.best),t:num(p.t||s.t),m}})}
 const card=(v,l)=>`<div class="c"><b>${esc(v)}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
 const table=(head,rows)=>`<div class="t c"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows}</table></div>`;
+let sort='xp';
+const bars=(t,rows)=>{const max=Math.max(1,...rows.map(r=>r[1]));return`<div class="c"><span>${t}</span>`+(rows.map(([l,v])=>`<div class="h"><span>${esc(l)}</span><div><em style="width:${v/max*100}%"></em></div><b>${v}</b></div>`).join('')||'<p class="m">No data yet.</p>')+'</div>'};
+const count=o=>Object.keys(o||{}).length,pct=(a,b)=>b?Math.round(a/b*100)+'%':'0%';
+function agg(all){const mode={Normal:0,Hard:0,Blind:0},len={4:0,5:0,6:0},dist={};let g=0,w=0;
+  for(const x of all)for(const s of x.m){g+=s.g;w+=s.w;mode[s.n]+=s.g;len[s.L]+=s.g;for(const[k,v]of Object.entries(s.dist))dist[k]=(dist[k]||0)+num(v)}
+  const n=Object.values(dist).reduce((a,b)=>a+b,0);return{g,w,mode,len,dist,avg:n?(Object.entries(dist).reduce((a,[k,v])=>a+num(k)*v,0)/n).toFixed(2):'-'}}
+function flags(x){const a=agg([x]),f=[];if(x.g>=20&&a.w/a.g>=.99)f.push('Almost never loses');if(a.avg!='-'&&x.g>=10&&a.avg<2.6)f.push('Very few guesses ('+a.avg+')');if(x.xp>=1e6)f.push('Unusually high XP');if(x.m.some(s=>s.w>s.g||s.best>s.w))f.push('Impossible numbers');if(/fuck|shit|bitch|nigg|cunt|rape|porn|nazi|admin|moderator/.test(x.k))f.push('Check the name');return f}
+const rowsOf=(list,cols)=>list.map(x=>`<tr data-k="${esc(x.k)}">${cols(x).map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+function save(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
 function draw(){
   document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==view));
-  const all=players();
+  const all=players(),a=agg(all),V=$('#view'),day=i=>new Date(Date.now()-i*864e5).toISOString().slice(0,10),vis=i=>count(D.visits[day(i)]),active=d=>all.filter(x=>Date.now()-x.t<d*864e5).length;
+  const head=t=>`<h1>${t}</h1>`;
   if(view=='o'){
-    const days=[...Array(14)].map((_,i)=>new Date(Date.now()-(13-i)*864e5).toISOString().slice(0,10)),c=days.map(d=>Object.keys(D.visits[d]||{}).length),max=Math.max(1,...c),games=all.reduce((a,x)=>a+x.g,0);
-    const act=all.filter(x=>Date.now()-x.t<864e5).length;
-    $('#view').innerHTML='<div class="g">'+card(all.length,'Named players')+card(games,'Games played (named)')+card(c[13],'Visitors today (UTC)')+card(act,'Named players active, 24h')+card(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now')+'</div>'
-      +'<div class="c"><span>Daily visitors, last 14 days</span><div class="bars">'+days.map((d,i)=>`<div title="${d}">${c[i]}<i style="height:${c[i]/max*100}px"></i>${d.slice(8)}</div>`).join('')+'</div></div>';
+    const d=vis(0)-vis(1),days=[...Array(30)].map((_,i)=>29-i),max=Math.max(1,...days.map(vis));
+    V.innerHTML=head('Overview')+'<div class="g">'+card(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now')+card(vis(0),'Visitors today ('+(d<0?'':'+')+d+' vs yesterday)')+card(all.length,'Named players')+card(active(1),'Active, 24h')+card(active(7),'Active, 7 days')+card(a.g,'Games played')+card(pct(a.w,a.g),'Win rate')+card(count(D.published),'Public challenges')+'</div>'
+     +`<div class="c"><span>Visitors, last 30 days (total ${days.reduce((t,i)=>t+vis(i),0)})</span><div class="bars">${days.map(i=>`<div title="${day(i)}: ${vis(i)}"><i style="height:${vis(i)/max*120}px"></i></div>`).join('')}</div></div>`
+     +'<div class="g2">'+bars('Top players by XP',[...all].sort((x,y)=>y.xp-x.xp).slice(0,5).map(x=>[x.name,x.xp]))+table(['Recently active','When'],rowsOf([...all].sort((x,y)=>y.t-x.t).slice(0,5),x=>[x.name,date(x.t)]))+'</div>';
+  }else if(view=='a'){
+    const lv={'1-4':0,'5-9':0,'10-19':0,'20-49':0,'50+':0};all.forEach(x=>{const l=lvl(x.xp);lv[l<5?'1-4':l<10?'5-9':l<20?'10-19':l<50?'20-49':'50+']++});
+    V.innerHTML=head('Game stats')+'<div class="g">'+card(a.g,'Games')+card(a.w,'Wins')+card(a.g-a.w,'Losses')+card(a.avg,'Average guesses to win')+'</div><div class="g2">'+bars('Games by mode',Object.entries(a.mode))+bars('Games by word length',Object.entries(a.len).map(([k,v])=>[k+' letters',v]))+bars('Winning guess number',Object.entries(a.dist).sort((x,y)=>x[0]-y[0]))+bars('Players by level',Object.entries(lv))+'</div>';
+  }else if(view=='c'){
+    const list=Object.entries(D.published).map(([c,x])=>({c,n:x.n,by:x.by,w:x.w,p:count(D.plays[c]),l:count(D.likes[c]),ts:x.ts})).sort((x,y)=>y.p-x.p||y.l-x.l);
+    V.innerHTML=head('Challenges')+'<div class="g">'+card(list.length,'Published')+card(list.reduce((t,x)=>t+x.p,0),'Total plays')+card(list.reduce((t,x)=>t+x.l,0),'Total likes')+'</div>'+table(['Name','Creator','Words','Plays','Likes','Created',''],list.map(x=>`<tr><td>${esc(x.n)}</td><td>${esc(x.by)}</td><td>${num(x.w)}</td><td>${x.p}</td><td>${x.l}</td><td>${esc(date(x.ts))}</td><td><button data-rm="${esc(x.c)}">Remove</button></td></tr>`).join(''));
+    V.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>confirm('Remove this challenge from Browse?')&&actView('remove challenge',String(D.published[b.dataset.rm].n),{['published/'+b.dataset.rm]:null}));
+  }else if(view=='m'){
+    const ms=Object.values(D.h2h.m||{}).sort((x,y)=>num(y.c)-num(x.c)),md={n:'Normal',h:'Hard',b:'Blind'};
+    V.innerHTML=head('1v1 matches')+'<div class="g">'+card(ms.length,'Matches stored')+card(count(D.h2h.q),'Waiting in queue')+'</div>'+table(['Player A','Player B','Mode','Best of','Started'],ms.slice(0,100).map(x=>`<tr><td>${esc(x.an)}</td><td>${esc(x.bn||'waiting')}</td><td>${md[x.md]||'-'}</td><td>${num(x.bo)||1}</td><td>${esc(x.c?date(x.c):'-')}</td></tr>`).join(''));
+  }else if(view=='s'){
+    const sus=all.map(x=>({...x,f:flags(x)})).filter(x=>x.f.length),ban=all.filter(x=>D.mod[x.k]?.ban);
+    V.innerHTML=head('Moderation')+'<p class="m">Flags are hints, not proof. Open a player to check before acting.</p>'+table(['Flagged player','Why','Games'],rowsOf(sus,x=>[x.name,x.f.join(', '),x.g]))+table(['Banned player','XP'],rowsOf(ban,x=>[x.name,x.xp]));
   }else if(view=='l'){
-    $('#view').innerHTML=table(['When','Action','Player'],Object.values(D.adminlog).sort((a,b)=>b.ts-a.ts).slice(0,300).map(l=>`<tr><td>${esc(date(l.ts))}</td><td>${esc(l.a)}</td><td>${esc(l.k)}</td></tr>`).join(''));
+    V.innerHTML=head('Admin log')+table(['When','Action','Target'],Object.values(D.adminlog).sort((x,y)=>y.ts-x.ts).slice(0,300).map(l=>`<tr><td>${esc(date(l.ts))}</td><td>${esc(l.a)}</td><td>${esc(l.k)}</td></tr>`).join(''));
+  }else if(view=='b'){
+    V.innerHTML=head('Backup')+'<div class="c"><p>Download a copy of your whole database. Keep it private.</p><button id="bak" class="pri">Download backup</button> <button id="csv">Players as CSV</button></div>';
+    $('#bak').onclick=async()=>{try{const r=await fetch(`${DB}/.json?auth=${await token()}`);if(!r.ok)throw 0;save('wordbox-backup-'+day(0)+'.json',await r.text(),'application/json')}catch{alert('Backup failed.')}};
+    $('#csv').onclick=()=>save('players.csv',['name,level,xp,games,wins,best'].concat(all.map(x=>[x.k,lvl(x.xp),x.xp,x.g,x.w,x.best].map(v=>/^[=+\-@]/.test(v)?"'"+v:v).join(','))).join('\n'),'text/csv');
   }else{
-    $('#view').innerHTML='<input id="q" placeholder="Search players" style="width:100%;margin-bottom:10px"><div id="list"></div>';
-    const list=()=>{const r=all.filter(x=>x.k.includes(q.toLowerCase())).sort((a,b)=>b.xp-a.xp);
-      $('#list').innerHTML=table(['Player','Level','XP','Games','Wins','Best streak','Last seen'],r.slice(0,200).map(x=>`<tr data-k="${esc(x.k)}"><td>${esc(x.name)}${D.mod[x.k]?.ban?' (banned)':''}</td><td>${lvl(x.xp)}</td><td>${x.xp}</td><td>${x.g}</td><td>${x.w}</td><td>${x.best}</td><td class="m">${esc(date(x.t))}</td></tr>`).join(''))+`<p class="m">${r.length} players${r.length>200?', showing the top 200':''}</p>`};
-    $('#q').value=q;$('#q').oninput=e=>{q=e.target.value;list()};list()}}
+    V.innerHTML=head('Players')+'<div class="tools"><input id="q" placeholder="Search players"><select id="so"><option value="xp">Most XP</option><option value="g">Most games</option><option value="best">Best streak</option><option value="t">Recently active</option></select></div><div id="list"></div>';
+    const list=()=>{const r=all.filter(x=>x.k.includes(q.toLowerCase())).sort((x,y)=>y[sort]-x[sort]);
+      $('#list').innerHTML=table(['Player','Level','XP','Games','Win rate','Best','Last seen'],rowsOf(r.slice(0,200),x=>[x.name+(D.mod[x.k]?.ban?' (banned)':''),lvl(x.xp),x.xp,x.g,pct(agg([x]).w,x.g),x.best,date(x.t)]))+`<p class="m">${r.length} players${r.length>200?', showing 200':''}</p>`};
+    $('#q').value=q;$('#so').value=sort;$('#q').oninput=e=>{q=e.target.value;list()};$('#so').onchange=e=>{sort=e.target.value;list()};list()}}
+async function actView(a,k,u){
+  try{u['adminlog/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)]={ts:{'.sv':'timestamp'},a,k};const r=await fetch(`${DB}/.json?auth=${await token()}`,{method:'PATCH',body:JSON.stringify(u)});if(!r.ok)throw 0;await load()}catch{alert('That did not save.')}}
 function detail(k){
   const x=players().find(p=>p.k==k),p=D.profiles[k]||{},ach=Object.keys(p.ach||{});
   $('#view').innerHTML=`<button id="bk">Back</button> <button id="dl">Download JSON</button><h2>${esc(x.name)}</h2><div class="g">${card(lvl(x.xp),'Level')}${card(x.xp,'XP')}${card(x.g,'Games')}${card(x.w,'Wins')}${card(x.best,'Best streak')}</div><p class="m">Last seen: ${esc(date(x.t))}. Theme: ${esc(p.th||'classic')}</p>`
