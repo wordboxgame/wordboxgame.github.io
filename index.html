@@ -3865,9 +3865,10 @@ function pushScore(){
   if(!synced){syncPull().then(ok=>{if(ok)pushScore()});return}
   const k=P.name.toLowerCase(),mb=maxBest(),o={name:P.name,best:mb,wins:Math.max(sum('w'),mb),xp:P.xp,t:Date.now()};if(P.ach.master)o.bd=1;
   LENS.forEach(L=>{const b=bL(L);o['b'+L]=b;o['w'+L]=Math.max(wL(L),b)});
+  o.mv=LS.get('wb_mv',0)||undefined;
   MODES.forEach(m=>{let bm=0,wm=0;LENS.forEach(L=>{const q=stM(m,L),w=Math.max(q.w,q.best);o['b'+m+L]=q.best;o['w'+m+L]=w;bm=Math.max(bm,q.best);wm+=w});o['b'+m]=bm;o['w'+m]=wm});
   fetch(`${DB}/scores/${k}.json`,{method:'PUT',body:JSON.stringify(o)}).catch(()=>{});
-  fetch(`${DB}/profiles/${k}.json`,{method:'PUT',body:JSON.stringify({name:P.name,xp:P.xp,sm:P.sm,ach:P.ach,ds:P.ds,th:P.th||'classic',sr:{pb:P.sr.pb,rb:P.sr.rb,c:P.sr.c,runs:P.sr.runs,hist:P.sr.hist},pg:{cnt:P.cnt,cd:P.cd||{},ch:P.ch||[],tu:P.tu,spin:P.spin||'',ax:P.axc,bg:P.bg||'',bgs:P.bgs||{},axv:1},t:Date.now()})}).catch(()=>{});
+  fetch(`${DB}/profiles/${k}.json`,{method:'PUT',body:JSON.stringify({mv:o.mv,name:P.name,xp:P.xp,sm:P.sm,ach:P.ach,ds:P.ds,th:P.th||'classic',sr:{pb:P.sr.pb,rb:P.sr.rb,c:P.sr.c,runs:P.sr.runs,hist:P.sr.hist},pg:{cnt:P.cnt,cd:P.cd||{},ch:P.ch||[],tu:P.tu,spin:P.spin||'',ax:P.axc,bg:P.bg||'',bgs:P.bgs||{},axv:1},t:Date.now()})}).catch(()=>{});
 }
 function mergeRemote(s,pr){
   s=s||{};pr=pr||{};
@@ -5306,6 +5307,19 @@ submitResult=async c=>{
   await flush();return send(c)};
 const push=pushScore;pushScore=()=>{push();flush()};
 flush();
+})();
+</script>
+<script>
+// admin changes: apply edits and resets made from the dashboard
+(async()=>{
+  if(!DB||!P.name)return;const k=P.name.toLowerCase(),get=async p=>{const r=await fetch(`${DB}/${p}.json`,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
+  try{const m=await get('mod/'+k);if(!m)return;
+    if(m.ban)toast('This name has been banned from the leaderboards');
+    if(!m.v||m.v===LS.get('wb_mv',0))return;
+    const pr=await get('profiles/'+k);
+    if(pr&&pr.sm){P.xp=pr.xp||0;MODES.forEach(md=>LENS.forEach(L=>{const r=pr.sm[md]&&pr.sm[md][L];Object.assign(stM(md,L),{g:0,w:0,best:0,streak:0,dist:{}},r)}))}
+    else{P.xp=0;P.ach={};['sm','st','cnt','cd','ch','sr','ds','axc','spin'].forEach(x=>delete P[x])}
+    save();LS.set('wb_mv',m.v);location.reload()}catch{}
 })();
 </script>
 </body>
