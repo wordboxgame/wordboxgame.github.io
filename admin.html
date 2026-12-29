@@ -16,6 +16,13 @@ h1{margin:0 0 14px;font-size:22px}.c{border-radius:16px}.g2{display:grid;grid-te
 .h{display:grid;grid-template-columns:90px 1fr 56px;gap:8px;align-items:center;margin-top:8px;font-size:13px}.h em{display:block;height:9px;border-radius:9px;background:linear-gradient(90deg,#7c6cf0,#4cc9a0)}.h b{display:inline;font-size:13px;text-align:right}
 .tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.tools input{flex:1;min-width:160px}select{font:inherit;color:inherit;background:#1b1c21;border:1px solid #33343c;border-radius:10px;padding:10px}
 @media(max-width:700px){#app{display:block}#app>nav{position:static;flex-direction:row;overflow-x:auto;margin-bottom:12px}#app>nav b{display:none}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}.kpi{margin:0;position:relative;background:linear-gradient(160deg,#20212a,#1a1b20)}
+.kpi i{position:absolute;right:14px;top:12px;font-style:normal;font-size:18px}.kpi span{display:block;padding-right:24px}.kpi b{font-size:30px;margin:6px 0 2px}.kpi small{color:#9a9bab}.kpi em{font-style:normal}.up{color:#4cc9a0}.dn{color:#f07178}
+.ch{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}.ch b{display:block}#tip{color:#9a9bab}#tip b{display:inline;font-size:18px;color:#e9e9f0}
+.chart{display:flex;gap:3px;margin-top:12px;height:175px;border-bottom:1px solid #33343c}.chart button{flex:1;min-width:0;padding:0;border:0;border-radius:6px 6px 0 0;background:none;display:flex;flex-direction:column;justify-content:flex-end}
+.chart button i{display:block;width:100%;background:#57499f;border-radius:5px 5px 0 0}.chart u{text-decoration:none;font-size:11px;color:#9a9bab;text-align:center;width:100%}.chart button.on{background:#7c6cf01f}.chart button.on i{background:#8f80ff}.chart button.on u{color:#fff}
+.ax{display:flex;justify-content:space-between;color:#9a9bab;font-size:12px;margin-top:6px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.chart u{display:none}.chart{gap:1px}}
 </style></head><body><main>
 <form id="login"><h2>Wordbox Admin</h2><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><button class="pri">Sign in</button><div id="err" class="m" role="alert"></div></form>
 <div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button data-v="a">Game stats</button><button data-v="c">Challenges</button><button data-v="m">1v1 matches</button><button data-v="s">Moderation</button><button data-v="l">Admin log</button><button data-v="b">Backup</button><button id="re">Refresh</button><button id="out">Sign out</button></nav><div id="view"></div></div>
@@ -43,7 +50,8 @@ const lvl=xp=>{let L=1,r=num(xp);while(r>=50+30*L&&L<999){r-=50+30*L;L++}return 
 function modes(p){const out=[];for(const[m,n]of[['n','Normal'],['h','Hard'],['b','Blind']])for(const L of[4,5,6]){const s=p?.sm?.[m]?.[L];if(s&&num(s.g))out.push({n,L,g:num(s.g),w:num(s.w),best:num(s.best),st:num(s.streak),dist:s.dist||{}})}return out}
 function players(){return[...new Set([...Object.keys(D.names),...Object.keys(D.scores),...Object.keys(D.profiles)])].map(k=>{const p=D.profiles[k]||{},s=D.scores[k]||{},m=modes(p);
   return{k,name:p.name||s.name||k,xp:num(p.xp??s.xp),g:m.reduce((a,x)=>a+x.g,0),w:num(s.wins)||m.reduce((a,x)=>a+x.w,0),best:num(s.best),t:num(p.t||s.t),m}})}
-const card=(v,l)=>`<div class="c"><b>${esc(v)}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
+const short=v=>typeof v=='number'&&v>=1000?(v>=1e6?+(v/1e6).toFixed(2)+'M':+(v/1e3).toFixed(2)+'k'):v;
+const card=(v,l)=>`<div class="c" title="${esc(v)}"><b>${esc(short(v))}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
 const table=(head,rows)=>`<div class="t c"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows}</table></div>`;
 let sort='xp';
 const bars=(t,rows)=>{const max=Math.max(1,...rows.map(r=>r[1]));return`<div class="c"><span>${t}</span>`+(rows.map(([l,v])=>`<div class="h"><span>${esc(l)}</span><div><em style="width:${v/max*100}%"></em></div><b>${v}</b></div>`).join('')||'<p class="m">No data yet.</p>')+'</div>'};
@@ -59,10 +67,19 @@ function draw(){
   const all=players(),a=agg(all),V=$('#view'),day=i=>new Date(Date.now()-i*864e5).toISOString().slice(0,10),vis=i=>count(D.visits[day(i)]),active=d=>all.filter(x=>Date.now()-x.t<d*864e5).length;
   const head=t=>`<h1>${t}</h1>`;
   if(view=='o'){
-    const d=vis(0)-vis(1),days=[...Array(30)].map((_,i)=>29-i),max=Math.max(1,...days.map(vis));
-    V.innerHTML=head('Overview')+'<div class="g">'+card(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now')+card(vis(0),'Visitors today ('+(d<0?'':'+')+d+' vs yesterday)')+card(all.length,'Named players')+card(active(1),'Active, 24h')+card(active(7),'Active, 7 days')+card(a.g,'Games played')+card(pct(a.w,a.g),'Win rate')+card(count(D.published),'Public challenges')+'</div>'
-     +`<div class="c"><span>Visitors, last 30 days (total ${days.reduce((t,i)=>t+vis(i),0)})</span><div class="bars">${days.map(i=>`<div title="${day(i)}: ${vis(i)}"><i style="height:${vis(i)/max*120}px"></i></div>`).join('')}</div></div>`
+    const d=vis(0)-vis(1);let n=30;while(n>7&&!vis(n-1))n--;
+    const days=[...Array(n)].map((_,i)=>n-1-i),max=Math.max(1,...days.map(vis)),total=days.reduce((t,i)=>t+vis(i),0),nice=i=>new Date(day(i)+'T00:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
+    const kpi=(v,l,icon,note='')=>`<div class="c kpi" title="${v}"><i>${icon}</i><span>${l}</span><b>${short(v)}</b><small>${note||'&nbsp;'}</small></div>`;
+    V.innerHTML=head('Overview')+'<div class="kpis">'
+     +kpi(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now','🟢','last 2 minutes')
+     +kpi(vis(0),'Visitors today','👀',`<em class="${d<0?'dn':'up'}">${d<0?'▼':'▲'} ${Math.abs(d)}</em> vs yesterday`)
+     +kpi(all.length,'Named players','👤')+kpi(a.g,'Games played','🎮')
+     +kpi(active(1),'Active players','⚡','last 24 hours')+kpi(active(7),'Active players','📅','last 7 days')
+     +kpi(pct(a.w,a.g),'Win rate','🏆',short(a.w)+' wins')+kpi(count(D.published),'Public challenges','🧩')+'</div>'
+     +`<div class="c"><div class="ch"><div><span>Visitors, last ${n} days</span><b>${short(total)}</b></div><div id="tip" aria-live="polite"></div></div><div class="chart">${days.map(i=>`<button type="button" data-d="${nice(i)}" data-n="${vis(i)}" aria-label="${nice(i)}: ${vis(i)} visitors"><u>${vis(i)||''}</u><i style="height:${vis(i)/max*150}px"></i></button>`).join('')}</div><div class="ax"><span>${nice(n-1)}</span><span>${nice(Math.floor((n-1)/2))}</span><span>Today</span></div></div>`
      +'<div class="g2">'+bars('Top players by XP',[...all].sort((x,y)=>y.xp-x.xp).slice(0,5).map(x=>[x.name,x.xp]))+table(['Recently active','When'],rowsOf([...all].sort((x,y)=>y.t-x.t).slice(0,5),x=>[x.name,date(x.t)]))+'</div>';
+    const cols=V.querySelectorAll('.chart button'),pick=b=>{cols.forEach(c=>c.classList.toggle('on',c==b));$('#tip').innerHTML=`<b>${b.dataset.n}</b> visitor${b.dataset.n==1?'':'s'} on ${b.dataset.d}`};
+    cols.forEach(b=>b.onpointerenter=b.onclick=b.onfocus=()=>pick(b));pick(cols[cols.length-1]);
   }else if(view=='a'){
     const lv={'1-4':0,'5-9':0,'10-19':0,'20-49':0,'50+':0};all.forEach(x=>{const l=lvl(x.xp);lv[l<5?'1-4':l<10?'5-9':l<20?'10-19':l<50?'20-49':'50+']++});
     V.innerHTML=head('Game stats')+'<div class="g">'+card(a.g,'Games')+card(a.w,'Wins')+card(a.g-a.w,'Losses')+card(a.avg,'Average guesses to win')+'</div><div class="g2">'+bars('Games by mode',Object.entries(a.mode))+bars('Games by word length',Object.entries(a.len).map(([k,v])=>[k+' letters',v]))+bars('Winning guess number',Object.entries(a.dist).sort((x,y)=>x[0]-y[0]))+bars('Players by level',Object.entries(lv))+'</div>';
