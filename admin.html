@@ -71,7 +71,7 @@ function detail(k){
   const wipe=v=>({['scores/'+k]:null,['profiles/'+k]:null,['gamelogs/'+k]:null,['mod/'+k+'/v']:v});
   $('#rs').onclick=()=>confirm('Reset all stats for '+x.name+'? This cannot be undone.')&&act('reset',k,wipe);
   $('#bn').onclick=()=>confirm((banned?'Unban ':'Ban ')+x.name+'?')&&act(banned?'unban':'ban',k,async()=>banned?{['mod/'+k+'/ban']:null}:{['mod/'+k+'/ban']:true,['scores/'+k]:null,...await traces(k)});
-  $('#dp').onclick=()=>confirm('Delete '+x.name+'? Removes all stats and bans the name so it cannot return.')&&act('delete',k,async v=>({...wipe(v),['mod/'+k+'/ban']:true,...await traces(k)}));
+  $('#dp').onclick=()=>confirm('Delete '+x.name+'? Removes all their data and frees the name for someone else.')&&act('delete',k,async v=>({...wipe(v),['names/'+k]:null,['keys/'+k]:null,['mod/'+k+'/d']:v,['mod/'+k+'/ban']:null,...await traces(k)}));
   $('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({score:D.scores[k],profile:p},null,2)],{type:'application/json'}));a.download=k+'.json';a.click()}}
 function score(p,xp,sm,mv){
   const all=['n','h','b'],get=(m,L,f)=>num(sm[m]?.[L]?.[f]),o={name:p.name,xp,mv,t:Date.now()};let wins=0,best=0;
@@ -84,7 +84,7 @@ async function traces(k){
   for(const[c,x]of Object.entries(res))if(x[k])u['results/'+c+'/'+k]=null;return u}
 async function act(a,k,make){
   try{const u=await make(Date.now());u['adminlog/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)]={ts:{'.sv':'timestamp'},a,k};
-    const r=await fetch(`${DB}/.json?auth=${await token()}`,{method:'PATCH',body:JSON.stringify(u)});if(!r.ok)throw 0;await load();detail(k)}
+    const r=await fetch(`${DB}/.json?auth=${await token()}`,{method:'PATCH',body:JSON.stringify(u)});if(!r.ok)throw 0;await load();players().some(p=>p.k==k)?detail(k):draw()}
   catch{alert('That did not save. Check that the new rules are published, then try again.')}}
 document.addEventListener('click',e=>{const v=e.target.closest('[data-v]'),r=e.target.closest('[data-k]');if(v){view=v.dataset.v;draw()}else if(r)detail(r.dataset.k)});
 </script></body></html>

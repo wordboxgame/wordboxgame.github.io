@@ -3755,7 +3755,7 @@ async function doRestore(n,c){
     if(!r.ok)throw 0;
     if(await r.json()!==true)return{err:'Hmm, that name and code do not match. Check for typos and try again.'};
     const s=await(await fetch(`${DB}/scores/${k}.json`,{cache:'no-store'})).json(),pr=await(await fetch(`${DB}/profiles/${k}.json`,{cache:'no-store'})).json();
-    P.name=(s&&s.name)||n;P.rc=1;P.rcv=c;mergeRemote(s,pr);synced=true;lastPull=Date.now();glReady=false;
+    P.name=(s&&s.name)||n;await adopt();P.rc=1;P.rcv=c;mergeRemote(s,pr);synced=true;lastPull=Date.now();glReady=false;
     save();stats();dsUi();themeUi();navLabel();pushScore();glPull();
     return{ok:1}
   }catch{return{err:'Could not reach the board. Try again in a moment.'}}}
@@ -4192,7 +4192,7 @@ $('#jf').addEventListener('submit',async e=>{
     const r=await fetch(url,{method:'PUT',body:'1'});
     if(r.status==401||r.status==403)return err('That name was just taken. Try another.');
     if(!r.ok)throw 0;
-    P.name=name;save();ev2(null);pushScore();msg.textContent='';if($('#rcb').checked)await saveCode().catch(()=>{});renderProfile();
+    P.name=name;save();await adopt();ev2(null);pushScore();msg.textContent='';if($('#rcb').checked)await saveCode().catch(()=>{});renderProfile();
   }catch{msg.className='note err';msg.textContent='Could not reach the board. Try again.'}
 });
 
@@ -5143,7 +5143,7 @@ async function claimName(name){
   try{const url=`${DB}/names/${name.toLowerCase()}.json`,g=await fetch(url);if(!g.ok)throw 0;
     if(await g.json()!==null)return 'That name is taken. Try another.';
     const r=await fetch(url,{method:'PUT',body:'1'});if(r.status==401||r.status==403)return 'That name was just taken. Try another.';if(!r.ok)throw 0;
-    P.name=name;save();ev2(null);pushScore();await saveCode().catch(()=>{});return ''
+    P.name=name;save();await adopt();ev2(null);pushScore();await saveCode().catch(()=>{});return ''
   }catch{return 'Could not reach the board. Try again.'}}
 function rmPop(){
   const d=document.createElement('div');d.id='rmp';d.innerHTML='<div class="card" role="dialog" aria-modal="true" aria-label="Save your name"><h2>Get on the leaderboard</h2><p>Pick a unique name. That is all it takes: no email, no password.</p><form autocomplete="off"><input maxlength="16" placeholder="Your name" aria-label="Your name" autocapitalize="none" spellcheck="false"><button class="btn" type="submit">Join</button></form><p class="er" role="status"></p><button class="lnk" type="button">Not now</button></div>';
@@ -5310,11 +5310,19 @@ flush();
 })();
 </script>
 <script>
-// admin changes: apply edits and resets made from the dashboard
+// admin changes: apply edits, resets and deletions made from the dashboard
+async function adopt(){ // this browser has just taken or signed in to a name
+  try{const r=await fetch(`${DB}/mod/${P.name.toLowerCase()}.json`,{cache:'no-store'});if(!r.ok)throw 0;const m=await r.json()||{};LS.set('wb_md',m.d||0);LS.set('wb_mv',m.v||0)}
+  catch{LS.set('wb_md',-1);LS.set('wb_mv',0)}
+}
 (async()=>{
   if(!DB||!P.name)return;const k=P.name.toLowerCase(),get=async p=>{const r=await fetch(`${DB}/${p}.json`,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
   try{const m=await get('mod/'+k);if(!m)return;
     if(m.ban)toast('This name has been banned from the leaderboards');
+    if(LS.get('wb_md',0)===-1){await adopt();return}
+    if(m.d&&m.d!==LS.get('wb_md',0)){ // this name was deleted after this browser took it
+      P.name='';P.xp=0;P.ach={};['sm','st','cnt','cd','ch','sr','ds','axc','spin','rc','rcv'].forEach(x=>delete P[x]);
+      save();LS.set('wb_md',0);LS.set('wb_mv',0);location.reload();return}
     if(!m.v||m.v===LS.get('wb_mv',0))return;
     const pr=await get('profiles/'+k);
     if(pr&&pr.sm){P.xp=pr.xp||0;MODES.forEach(md=>LENS.forEach(L=>{const r=pr.sm[md]&&pr.sm[md][L];Object.assign(stM(md,L),{g:0,w:0,best:0,streak:0,dist:{}},r)}))}
