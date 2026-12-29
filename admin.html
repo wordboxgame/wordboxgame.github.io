@@ -23,9 +23,25 @@ h1{margin:0 0 14px;font-size:22px}.c{border-radius:16px}.g2{display:grid;grid-te
 .chart button i{display:block;width:100%;background:#57499f;border-radius:5px 5px 0 0}.chart u{text-decoration:none;font-size:11px;color:#9a9bab;text-align:center;width:100%}.chart button.on{background:#7c6cf01f}.chart button.on i{background:#8f80ff}.chart button.on u{color:#fff}
 .ax{display:flex;justify-content:space-between;color:#9a9bab;font-size:12px;margin-top:6px}
 @media(max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.chart u{display:none}.chart{gap:1px}}
+</style><style>
+:root{color-scheme:light;--bg:#f8f9fa;--card:#fff;--line:#dadce0;--text:#202124;--mut:#5f6368;--blue:#1a73e8;--sel:#e8f0fe;--hov:#f1f3f4;--up:#188038;--dn:#d93025}
+:root[data-theme=dark]{color-scheme:dark;--bg:#202124;--card:#292a2d;--line:#3c4043;--text:#e8eaed;--mut:#9aa0a6;--blue:#8ab4f8;--sel:#394457;--hov:#35363a;--up:#81c995;--dn:#f28b82}
+body{background:var(--bg);color:var(--text);font-family:Roboto,"Segoe UI",system-ui,sans-serif}h1,h2{font-weight:400}
+input,button,select{background:var(--card);color:var(--text);border-color:var(--line);border-radius:6px}.pri{background:var(--blue);border-color:var(--blue);color:var(--card)}
+.c{background:var(--card);border-color:var(--line);border-radius:8px}.c b,.h b{font-weight:500}.c span,.m,#tip,.kpi small,.ax,.yx,td.m{color:var(--mut)}td,th{border-color:var(--line)}th{font-weight:500;font-size:12px;color:var(--mut)}tr[data-k]:hover{background:var(--hov)}
+#app>nav button{border-radius:0 20px 20px 0}#app>nav button:hover{background:var(--hov)}#app>nav button.on{background:var(--sel);color:var(--blue);font-weight:500}
+.h em{background:var(--blue);height:8px;border-radius:2px}
+.kpis{gap:0;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}.kpi{padding:16px 20px;background:none;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
+.kpi span{font-size:13px;color:var(--text);padding:0}.kpi b{display:block;font-size:28px;font-weight:400;margin:6px 0 4px}.kpi small{font-size:12px}.up{color:var(--up)}.dn{color:var(--dn)}
+.ch b{font-size:28px;font-weight:400}#tip b{color:var(--text);font-weight:500}
+.plot{display:flex;gap:10px;margin-top:16px}.yx{display:flex;flex-direction:column;justify-content:space-between;height:200px;font-size:11px;text-align:right;min-width:22px}.yx span{line-height:10px}
+.area{position:relative;flex:1;height:200px;cursor:crosshair;touch-action:pan-y}.area svg{width:100%;height:100%;display:block;overflow:visible}
+.gl{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}polyline{fill:none;stroke:var(--blue);stroke-width:2;vector-effect:non-scaling-stroke}polygon{fill:var(--blue);opacity:.1}
+#vl{position:absolute;top:0;bottom:0;border-left:1px dashed var(--mut)}#dot{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--blue);border:2px solid var(--card);box-sizing:content-box;margin:-7px}
+.ax{padding-left:32px}
 </style></head><body><main>
 <form id="login"><h2>Wordbox Admin</h2><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><button class="pri">Sign in</button><div id="err" class="m" role="alert"></div></form>
-<div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button data-v="a">Game stats</button><button data-v="c">Challenges</button><button data-v="m">1v1 matches</button><button data-v="s">Moderation</button><button data-v="l">Admin log</button><button data-v="b">Backup</button><button id="re">Refresh</button><button id="out">Sign out</button></nav><div id="view"></div></div>
+<div id="app" hidden><nav><b>Wordbox Admin</b><button data-v="o">Overview</button><button data-v="p">Players</button><button data-v="a">Game stats</button><button data-v="c">Challenges</button><button data-v="m">1v1 matches</button><button data-v="s">Moderation</button><button data-v="l">Admin log</button><button data-v="b">Backup</button><button id="re">Refresh</button><button id="thm"></button><button id="out">Sign out</button></nav><div id="view"></div></div>
 </main><script>
 const KEY='AIzaSyBq5AEdynpDEkwm5eyY7D3XouXh9pih6NI',UID='nUkPotuUWpM4XPp0lA5sNiVffx23',DB='https://wordbox-43586-default-rtdb.europe-west1.firebasedatabase.app';
 const $=s=>document.querySelector(s),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=x=>+x||0;
@@ -54,7 +70,7 @@ const short=v=>typeof v=='number'&&v>=1000?(v>=1e6?+(v/1e6).toFixed(2)+'M':+(v/1
 const card=(v,l)=>`<div class="c" title="${esc(v)}"><b>${esc(short(v))}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
 const table=(head,rows)=>`<div class="t c"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows}</table></div>`;
 let sort='xp';
-const bars=(t,rows)=>{const max=Math.max(1,...rows.map(r=>r[1]));return`<div class="c"><span>${t}</span>`+(rows.map(([l,v])=>`<div class="h"><span>${esc(l)}</span><div><em style="width:${v/max*100}%"></em></div><b>${v}</b></div>`).join('')||'<p class="m">No data yet.</p>')+'</div>'};
+const bars=(t,rows)=>{const max=Math.max(1,...rows.map(r=>r[1]));return`<div class="c"><span>${t}</span>`+(rows.map(([l,v])=>`<div class="h"><span>${esc(l)}</span><div><em style="width:${v/max*100}%"></em></div><b>${short(v)}</b></div>`).join('')||'<p class="m">No data yet.</p>')+'</div>'};
 const count=o=>Object.keys(o||{}).length,pct=(a,b)=>b?Math.round(a/b*100)+'%':'0%';
 function agg(all){const mode={Normal:0,Hard:0,Blind:0},len={4:0,5:0,6:0},dist={};let g=0,w=0;
   for(const x of all)for(const s of x.m){g+=s.g;w+=s.w;mode[s.n]+=s.g;len[s.L]+=s.g;for(const[k,v]of Object.entries(s.dist))dist[k]=(dist[k]||0)+num(v)}
@@ -69,17 +85,22 @@ function draw(){
   if(view=='o'){
     const d=vis(0)-vis(1);let n=30;while(n>7&&!vis(n-1))n--;
     const days=[...Array(n)].map((_,i)=>n-1-i),max=Math.max(1,...days.map(vis)),total=days.reduce((t,i)=>t+vis(i),0),nice=i=>new Date(day(i)+'T00:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
-    const kpi=(v,l,icon,note='')=>`<div class="c kpi" title="${v}"><i>${icon}</i><span>${l}</span><b>${short(v)}</b><small>${note||'&nbsp;'}</small></div>`;
+    const kpi=(v,l,note='')=>`<div class="kpi" title="${v}"><span>${l}</span><b>${short(v)}</b><small>${note||'&nbsp;'}</small></div>`;
+    const top=Math.ceil(max/4)*4,X=k=>k/(n-1)*1000,Y=v=>200-v/top*190,pts=days.map((i,k)=>X(k)+','+Y(vis(i))).join(' ');
     V.innerHTML=head('Overview')+'<div class="kpis">'
-     +kpi(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now','🟢','last 2 minutes')
-     +kpi(vis(0),'Visitors today','👀',`<em class="${d<0?'dn':'up'}">${d<0?'▼':'▲'} ${Math.abs(d)}</em> vs yesterday`)
-     +kpi(all.length,'Named players','👤')+kpi(a.g,'Games played','🎮')
-     +kpi(active(1),'Active players','⚡','last 24 hours')+kpi(active(7),'Active players','📅','last 7 days')
-     +kpi(pct(a.w,a.g),'Win rate','🏆',short(a.w)+' wins')+kpi(count(D.published),'Public challenges','🧩')+'</div>'
-     +`<div class="c"><div class="ch"><div><span>Visitors, last ${n} days</span><b>${short(total)}</b></div><div id="tip" aria-live="polite"></div></div><div class="chart">${days.map(i=>`<button type="button" data-d="${nice(i)}" data-n="${vis(i)}" aria-label="${nice(i)}: ${vis(i)} visitors"><u>${vis(i)||''}</u><i style="height:${vis(i)/max*150}px"></i></button>`).join('')}</div><div class="ax"><span>${nice(n-1)}</span><span>${nice(Math.floor((n-1)/2))}</span><span>Today</span></div></div>`
+     +kpi(Object.values(D.online).filter(t=>Date.now()-t<12e4).length,'Online now','Last 2 minutes')
+     +kpi(vis(0),'Visitors today',`<em class="${d<0?'dn':'up'}">${d<0?'↓':'↑'} ${Math.abs(d)}</em> vs yesterday`)
+     +kpi(all.length,'Named players','All time')+kpi(a.g,'Games played','All time')
+     +kpi(active(1),'Active players','Last 24 hours')+kpi(active(7),'Active players','Last 7 days')
+     +kpi(pct(a.w,a.g),'Win rate',short(a.w)+' wins')+kpi(count(D.published),'Public challenges','Published')+'</div>'
+     +`<div class="c"><div class="ch"><div><span>Visitors, last ${n} days</span><b>${short(total)}</b></div><div id="tip" aria-live="polite"></div></div>
+      <div class="plot"><div class="yx">${[4,3,2,1,0].map(k=>`<span>${top*k/4}</span>`).join('')}</div><div class="area" tabindex="0" aria-label="Daily visitors chart">
+      <svg viewBox="0 0 1000 200" preserveAspectRatio="none">${[0,1,2,3,4].map(k=>`<line class="gl" x1="0" x2="1000" y1="${Y(top*k/4)}" y2="${Y(top*k/4)}"/>`).join('')}<polygon points="0,200 ${pts} 1000,200"/><polyline points="${pts}"/></svg><i id="vl"></i><i id="dot"></i></div></div>
+      <div class="ax"><span>${nice(n-1)}</span><span>${nice(Math.floor((n-1)/2))}</span><span>Today</span></div></div>`
      +'<div class="g2">'+bars('Top players by XP',[...all].sort((x,y)=>y.xp-x.xp).slice(0,5).map(x=>[x.name,x.xp]))+table(['Recently active','When'],rowsOf([...all].sort((x,y)=>y.t-x.t).slice(0,5),x=>[x.name,date(x.t)]))+'</div>';
-    const cols=V.querySelectorAll('.chart button'),pick=b=>{cols.forEach(c=>c.classList.toggle('on',c==b));$('#tip').innerHTML=`<b>${b.dataset.n}</b> visitor${b.dataset.n==1?'':'s'} on ${b.dataset.d}`};
-    cols.forEach(b=>b.onpointerenter=b.onclick=b.onfocus=()=>pick(b));pick(cols[cols.length-1]);
+    const A=V.querySelector('.area'),pick=k=>{k=Math.max(0,Math.min(n-1,k));A.dataset.k=k;const v=vis(days[k]);$('#vl').style.left=$('#dot').style.left=k/(n-1)*100+'%';$('#dot').style.top=Y(v)/2+'%';$('#tip').innerHTML=`<b>${v}</b> visitor${v==1?'':'s'} on ${nice(days[k])}`};
+    A.onpointermove=A.onpointerdown=e=>{const r=A.getBoundingClientRect();pick(Math.round((e.clientX-r.left)/r.width*(n-1)))};
+    A.onkeydown=e=>{const m={ArrowLeft:-1,ArrowRight:1}[e.key];if(m){e.preventDefault();pick(+A.dataset.k+m)}};pick(n-1);
   }else if(view=='a'){
     const lv={'1-4':0,'5-9':0,'10-19':0,'20-49':0,'50+':0};all.forEach(x=>{const l=lvl(x.xp);lv[l<5?'1-4':l<10?'5-9':l<20?'10-19':l<50?'20-49':'50+']++});
     V.innerHTML=head('Game stats')+'<div class="g">'+card(a.g,'Games')+card(a.w,'Wins')+card(a.g-a.w,'Losses')+card(a.avg,'Average guesses to win')+'</div><div class="g2">'+bars('Games by mode',Object.entries(a.mode))+bars('Games by word length',Object.entries(a.len).map(([k,v])=>[k+' letters',v]))+bars('Winning guess number',Object.entries(a.dist).sort((x,y)=>x[0]-y[0]))+bars('Players by level',Object.entries(lv))+'</div>';
@@ -138,5 +159,8 @@ async function act(a,k,make){
   try{const u=await make(Date.now());u['adminlog/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)]={ts:{'.sv':'timestamp'},a,k};
     const r=await fetch(`${DB}/.json?auth=${await token()}`,{method:'PATCH',body:JSON.stringify(u)});if(!r.ok)throw 0;await load();players().some(p=>p.k==k)?detail(k):draw()}
   catch{alert('That did not save. Check that the new rules are published, then try again.')}}
+const theme=t=>{document.documentElement.dataset.theme=t;$('#thm').textContent=t=='dark'?'Light mode':'Dark mode';try{localStorage.setItem('wb_admin_theme',t)}catch{}};
+let saved;try{saved=localStorage.getItem('wb_admin_theme')}catch{}theme(saved||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('#thm').onclick=()=>theme(document.documentElement.dataset.theme=='dark'?'light':'dark');
 document.addEventListener('click',e=>{const v=e.target.closest('[data-v]'),r=e.target.closest('[data-k]');if(v){view=v.dataset.v;draw()}else if(r)detail(r.dataset.k)});
 </script></body></html>
