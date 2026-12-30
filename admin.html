@@ -60,12 +60,14 @@ $('#login').onsubmit=async e=>{
 $('#out').onclick=()=>location.reload();$('#re').onclick=()=>load();
 async function load(){
   $('#view').innerHTML='<p class="m">Loading...</p>';
-  try{const[names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h]=await Promise.all(['names','scores','profiles','visits','online','mod','adminlog','published','likes','plays','h2h'].map(get));D={names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h};draw()}
+  try{const[names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h,gamelogs]=await Promise.all(['names','scores','profiles','visits','online','mod','adminlog','published','likes','plays','h2h','gamelogs'].map(get));D={names,scores,profiles,visits,online,mod,adminlog,published,likes,plays,h2h,gamelogs};draw()}
   catch{$('#view').innerHTML='<p class="c">Could not load data. Check that the new database rules are published, then press Refresh.</p>'}}
 const lvl=xp=>{let L=1,r=num(xp);while(r>=50+30*L&&L<999){r-=50+30*L;L++}return L};
+function logs(k){const v=D.gamelogs[k];return typeof v!='string'?[]:v.split(';').map(x=>x.split(',')).filter(a=>a.length>=5).map(a=>({t:parseInt(a[0],36),L:num(a[1]),m:{n:'Normal',h:'Hard',b:'Blind'}[a[2]]||'-',won:a[3]==='1',n:num(a[4]),ms:parseInt(a[5]||'0',36)||0})).filter(r=>r.t>1.5e12&&r.t<4.2e12).sort((a,b)=>b.t-a.t)}
+const since=(l,d)=>l.filter(r=>Date.now()-r.t<d*864e5).length;
 function modes(p){const out=[];for(const[m,n]of[['n','Normal'],['h','Hard'],['b','Blind']])for(const L of[4,5,6]){const s=p?.sm?.[m]?.[L];if(s&&num(s.g))out.push({n,L,g:num(s.g),w:num(s.w),best:num(s.best),st:num(s.streak),dist:s.dist||{}})}return out}
 function players(){return[...new Set([...Object.keys(D.names),...Object.keys(D.scores),...Object.keys(D.profiles)])].map(k=>{const p=D.profiles[k]||{},s=D.scores[k]||{},m=modes(p);
-  return{k,name:p.name||s.name||k,xp:num(p.xp??s.xp),g:m.reduce((a,x)=>a+x.g,0),w:num(s.wins)||m.reduce((a,x)=>a+x.w,0),best:num(s.best),t:num(p.t||s.t),m}})}
+  return{k,name:p.name||s.name||k,xp:num(p.xp??s.xp),g:m.reduce((a,x)=>a+x.g,0),w:num(s.wins)||m.reduce((a,x)=>a+x.w,0),best:num(s.best),st:Math.max(0,...m.map(x=>x.st)),lp:logs(k)[0]?.t||0,g7:since(logs(k),7),t:num(p.t||s.t),m}})}
 const short=v=>typeof v=='number'&&v>=1000?(v>=1e6?+(v/1e6).toFixed(2)+'M':+(v/1e3).toFixed(2)+'k'):v;
 const card=(v,l)=>`<div class="c" title="${esc(v)}"><b>${esc(short(v))}</b><span>${l}</span></div>`,date=t=>t?new Date(t).toLocaleString():'never';
 const table=(head,rows)=>`<div class="t c"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows}</table></div>`;
@@ -121,9 +123,9 @@ function draw(){
     $('#bak').onclick=async()=>{try{const r=await fetch(`${DB}/.json?auth=${await token()}`);if(!r.ok)throw 0;save('wordbox-backup-'+day(0)+'.json',await r.text(),'application/json')}catch{alert('Backup failed.')}};
     $('#csv').onclick=()=>save('players.csv',['name,level,xp,games,wins,best'].concat(all.map(x=>[x.k,lvl(x.xp),x.xp,x.g,x.w,x.best].map(v=>/^[=+\-@]/.test(v)?"'"+v:v).join(','))).join('\n'),'text/csv');
   }else{
-    V.innerHTML=head('Players')+'<div class="tools"><input id="q" placeholder="Search players"><select id="so"><option value="xp">Most XP</option><option value="g">Most games</option><option value="best">Best streak</option><option value="t">Recently active</option></select></div><div id="list"></div>';
+    V.innerHTML=head('Players')+'<div class="tools"><input id="q" placeholder="Search players"><select id="so"><option value="xp">Most XP</option><option value="g">Most games</option><option value="best">Best streak</option><option value="st">Current streak</option><option value="lp">Last played</option><option value="g7">Most games, 7 days</option><option value="t">Last seen</option></select></div><div id="list"></div>';
     const list=()=>{const r=all.filter(x=>x.k.includes(q.toLowerCase())).sort((x,y)=>y[sort]-x[sort]);
-      $('#list').innerHTML=table(['Player','Level','XP','Games','Win rate','Best','Last seen'],rowsOf(r.slice(0,200),x=>[x.name+(D.mod[x.k]?.ban?' (banned)':''),lvl(x.xp),x.xp,x.g,pct(agg([x]).w,x.g),x.best,date(x.t)]))+`<p class="m">${r.length} players${r.length>200?', showing 200':''}</p>`};
+      $('#list').innerHTML=table(['Player','Level','XP','Games','Win rate','Current streak','Best streak','Games, 7 days','Last played','Last seen'],rowsOf(r.slice(0,200),x=>[x.name+(D.mod[x.k]?.ban?' (banned)':''),lvl(x.xp),x.xp,x.g,pct(agg([x]).w,x.g),x.st,x.best,x.g7,x.lp?date(x.lp):'no record',date(x.t)]))+`<p class="m">${r.length} players${r.length>200?', showing 200':''}</p>`};
     $('#q').value=q;$('#so').value=sort;$('#q').oninput=e=>{q=e.target.value;list()};$('#so').onchange=e=>{sort=e.target.value;list()};list()}}
 async function actView(a,k,u){
   try{u['adminlog/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)]={ts:{'.sv':'timestamp'},a,k};const r=await fetch(`${DB}/.json?auth=${await token()}`,{method:'PATCH',body:JSON.stringify(u)});if(!r.ok)throw 0;await load()}catch{alert('That did not save.')}}
@@ -133,6 +135,11 @@ function detail(k){
    +table(['Mode','Letters','Games','Wins','Streak','Best','Guess spread'],x.m.map(s=>`<tr><td>${s.n}</td><td>${s.L}</td><td>${s.g}</td><td>${s.w}</td><td>${s.st}</td><td>${s.best}</td><td>${esc(Object.entries(s.dist).map(([a,b])=>a+': '+b).join(', '))}</td></tr>`).join(''))
    +`<div class="c"><span>Achievements (${ach.length})</span><p>${esc(ach.join(', ')||'None')}</p></div>`;
   $('#bk').onclick=draw;
+  const G=logs(k),days={};G.forEach(r=>{const d=new Date(r.t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});(days[d]||=[]).push(r)});
+  $('#view').insertAdjacentHTML('beforeend','<h1>Recent play</h1><div class="g">'+card(G[0]?date(G[0].t):'no record','Last game')+card(since(G,1),'Games, 24h')+card(since(G,7),'Games, 7 days')+card(since(G,30),'Games, 30 days')+'</div>'
+   +table(['Day','Games','Won'],Object.entries(days).slice(0,10).map(([d,l])=>`<tr><td>${esc(d)}</td><td>${l.length}</td><td>${l.filter(r=>r.won).length}</td></tr>`).join(''))
+   +table(['Last 20 games','Mode','Letters','Result','Time'],G.slice(0,20).map(r=>`<tr><td>${esc(date(r.t))}</td><td>${r.m}</td><td>${r.L}</td><td>${r.won?'Won in '+r.n:'Lost'}</td><td>${r.ms?Math.round(r.ms/1000)+'s':'-'}</td></tr>`).join(''))
+   +'<p class="m">Covers regular games saved to the history. Speedrun, Reversdle, custom and 1v1 games may not appear. Last seen means the browser last synced, not that a game was played.</p>');
   const banned=D.mod[k]?.ban===true;
   $('#view').insertAdjacentHTML('beforeend',`<div class="c"><b style="font-size:16px">Actions</b>`+(p.name?`<p>XP <input id="exp" type="number" min="0" value="${x.xp}" style="width:130px"></p>`+x.m.map((s,i)=>`<p data-i="${i}">${s.n} ${s.L}: `+[['g','games'],['w','wins'],['st','streak'],['best','best']].map(([f,l])=>`${l} <input data-f="${f}" type="number" min="0" value="${s[f]}" style="width:80px">`).join(' ')+'</p>').join('')+'<button id="sv" class="pri">Save changes</button> ':'')+`<button id="rs">Reset stats</button> <button id="bn">${banned?'Unban':'Ban'}</button> <button id="dp">Delete player</button></div>`);
   if(p.name)$('#sv').onclick=()=>{
